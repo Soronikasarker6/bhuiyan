@@ -53,6 +53,7 @@
 .print-page {
   position: relative;
   height: 245mm;
+  overflow: hidden;
   break-after: page;
   page-break-after: always;
 }
@@ -67,11 +68,13 @@
    only once in the whole document. */
 .print-watermark {
   position: absolute;
-  top: 50%;
-  left: 50%;
+  /* Centred a little below the middle of the page. Placed with calc rather
+     than a translate: the browser paginates by the untransformed box, so a
+     translate can push the seal over a page break and print a blank page. */
+  top: calc(58% - 65mm);
+  left: calc(50% - 65mm);
   width: 130mm;
   height: 130mm;
-  transform: translate(-50%, -50%);
   z-index: 0;
   pointer-events: none;
 }
