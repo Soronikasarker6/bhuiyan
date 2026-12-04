@@ -6,6 +6,8 @@ use App\Models\AuditLog;
 use App\Models\User;
 use App\Support\AuditAction;
 use App\Support\AuditEntity;
+use App\Support\Company;
+use App\Support\CompanyContext;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
@@ -77,7 +79,7 @@ class AuditLogger
             'entity_type' => $entityType,
             'entity_id' => $entityId === null ? null : (string) $entityId,
             'action' => $action,
-            'module' => $options['module'] ?? AuditEntity::moduleFor($entityType),
+            'module' => $this->moduleFor($entityType, $options['module'] ?? null),
             'record_label' => $options['record'] ?? ($entityId === null ? null : '#'.$entityId),
             'summary' => Str::limit(
                 $options['summary'] ?? $this->describe($action, $entityType, $before, $after),
@@ -93,6 +95,25 @@ class AuditLogger
             'metadata' => $options['metadata'] ?? null,
             'ip_address' => Request::ip(),
         ]);
+    }
+
+    /**
+     * Bhuiyan Traders keeps its own Cash & Bank Ledger through the same code
+     * as Bhuiyan Industry's; its audit rows say so in the module ("Bhuiyan
+     * Traders — Cash & Bank Ledger"), so the shared Audit History never
+     * passes a Traders entry off as an Industry one.
+     */
+    private function moduleFor(string $entityType, ?string $explicit): string
+    {
+        $module = $explicit ?? AuditEntity::moduleFor($entityType);
+        $context = app(CompanyContext::class);
+
+        if (! $context->is(Company::INDUSTRY)
+            && in_array($entityType, [AuditEntity::CASH_TRANSACTION, AuditEntity::TRANSFER, AuditEntity::ACCOUNT], true)) {
+            return Company::LABELS[$context->current()].' — '.$module;
+        }
+
+        return $module;
     }
 
     /**

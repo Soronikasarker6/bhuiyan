@@ -5,6 +5,7 @@ import { MobileSidebar, Sidebar } from './Sidebar'
 import { Header } from './Header'
 import { useAppData } from '@/hooks/useAppData'
 import { PageHeaderProvider } from '@/hooks/usePageHeader'
+import { SHELLS, ShellContext, type ShellId } from './shell'
 import { groupContaining } from '@/router/navigation'
 import { cn } from '@/utils/cn'
 
@@ -31,7 +32,8 @@ function readCollapsed(): boolean {
  * the mobile drawer already share — so collapsing the rail never resets
  * which groups are open, and both surfaces stay in sync with each other.
  */
-export function AppLayout() {
+export function AppLayout({ shell: shellId = 'industry' }: { shell?: ShellId } = {}) {
+  const shell = SHELLS[shellId]
   const [navOpen, setNavOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(readCollapsed)
   const { data } = useAppData()
@@ -42,6 +44,7 @@ export function AppLayout() {
   // already belongs to — never persisted, so a fresh visit to the dashboard
   // always starts with every group closed, exactly as specified.
   const [openGroups, setOpenGroups] = useState<string[]>(() => {
+    if (shell.id !== 'industry') return shell.defaultOpenGroups
     const active = groupContaining(location.pathname)
     return active ? [active] : []
   })
@@ -58,19 +61,22 @@ export function AppLayout() {
   // group (a link elsewhere, the back button, a pasted URL) still opens that
   // group — it only ever adds, never closes a group the user opened by hand.
   useEffect(() => {
+    if (shell.id !== 'industry') return
     const active = groupContaining(location.pathname)
     if (active) {
       setOpenGroups((current) => (current.includes(active) ? current : [...current, active]))
     }
-  }, [location.pathname])
+  }, [location.pathname, shell.id])
 
   // Demo data is labelled rather than hidden. Somebody evaluating the system
   // should know which figures are real, and the banner disappears the moment
   // it is cleared in Settings.
   const showingSample =
+    shell.id === 'industry' &&
     data.seeded && data.productionEntries.some((entry) => entry.id.startsWith('prod-'))
 
   return (
+    <ShellContext.Provider value={shell}>
     <PageHeaderProvider>
       {/*
         `stone-field` is the limestone slab the whole interface sits on — see
@@ -124,5 +130,6 @@ export function AppLayout() {
         </div>
       </div>
     </PageHeaderProvider>
+    </ShellContext.Provider>
   )
 }

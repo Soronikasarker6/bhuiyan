@@ -1,7 +1,8 @@
 import { Link, useLocation } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Store, X } from 'lucide-react'
 import { cn } from '@/utils/cn'
-import { activePath, navigationSegments, type NavItem } from '@/router/navigation'
+import { activePath, type NavItem } from '@/router/navigation'
+import { useShell } from './shell'
 import { usePermission } from '@/hooks/useAuth'
 import { Button } from '@/components/ui/button'
 import { StoneMark } from '@/components/StoneMark'
@@ -52,7 +53,7 @@ function NavItemLink({
   // Longest-prefix match rather than NavLink's own prefix match — otherwise
   // /customers/internal-ledger also lights up Customers, and
   // /settings/audit-history also lights up Settings.
-  const isActive = activePath(useLocation().pathname) === item.path
+  const isActive = activePath(useLocation().pathname, useShell().items) === item.path
 
   const link = (
     <Link
@@ -113,14 +114,15 @@ export function SidebarNav({
   onOpenGroupsChange: (value: string[]) => void
 }) {
   const location = useLocation()
-  const active = activePath(location.pathname)
+  const shell = useShell()
+  const active = activePath(location.pathname, shell.items)
 
   // Every item's permission(s) checked via .map (never .some/early-exit), so
   // the number of hook calls this component makes is fixed across renders
   // regardless of which permissions happen to be true — what the rules of
   // hooks actually require, since `navigation` itself never changes shape.
   const allowedByPath = new Map(
-    navigationSegments
+    shell.segments
       .flatMap((segment) => (segment.type === 'item' ? [segment.item] : segment.items))
       .map((item) => {
         const required = Array.isArray(item.permission) ? item.permission : [item.permission]
@@ -132,7 +134,7 @@ export function SidebarNav({
   return (
     <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-3 py-4" aria-label="Main">
       <Accordion type="multiple" value={openGroups} onValueChange={onOpenGroupsChange}>
-        {navigationSegments.map((segment) => {
+        {shell.segments.map((segment) => {
           if (segment.type === 'item') {
             if (!allowedByPath.get(segment.item.path)) return null
             return <NavItemLink key={segment.item.path} item={segment.item} collapsed={collapsed} onNavigate={onNavigate} />
@@ -187,9 +189,16 @@ function Wordmark({
   collapsed?: boolean
   onToggleCollapsed?: () => void
 }) {
-  const badge = (
-    <StoneMark className="h-8 w-8" />
-  )
+  const shell = useShell()
+  // Bhuiyan Industry's seal is Industry's own mark — Traders shows its own badge.
+  const badge =
+    shell.id === 'traders' ? (
+      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-brass-400/20 text-brass-200">
+        <Store className="h-4 w-4" aria-hidden />
+      </span>
+    ) : (
+      <StoneMark className="h-8 w-8" />
+    )
 
   if (!onToggleCollapsed) {
     return (
@@ -197,9 +206,9 @@ function Wordmark({
         {badge}
         <span className="min-w-0">
           <span className="block truncate font-display text-[0.9375rem] leading-tight tracking-wide text-sidebar-foreground">
-            BHUIYAN INDUSTRY
+            {shell.title}
           </span>
-          <span className="block truncate text-2xs uppercase tracking-[0.02em] text-brass-300/90">Accounts &amp; Production</span>
+          <span className="block truncate text-2xs uppercase tracking-[0.02em] text-brass-300/90">{shell.subtitle}</span>
         </span>
       </div>
     )
@@ -222,9 +231,9 @@ function Wordmark({
       {!collapsed && (
         <span className="min-w-0 flex-1">
           <span className="block truncate font-display text-[0.9375rem] leading-tight tracking-wide text-sidebar-foreground">
-            BHUIYAN INDUSTRY
+            {shell.title}
           </span>
-          <span className="block truncate text-2xs uppercase tracking-[0.02em] text-brass-300/90">Accounts &amp; Production</span>
+          <span className="block truncate text-2xs uppercase tracking-[0.02em] text-brass-300/90">{shell.subtitle}</span>
         </span>
       )}
       {!collapsed && (
@@ -244,12 +253,13 @@ function Wordmark({
 }
 
 function SidebarFooter({ collapsed }: { collapsed?: boolean }) {
+  const shell = useShell()
   if (collapsed) return <div className="py-3" />
 
   return (
     <div className="px-5 pb-5 pt-4">
       <p className="stone-motto font-display text-[0.9375rem] leading-snug text-sidebar-foreground">
-        BHUIYAN INDUSTRY
+        {shell.title}
       </p>
       <p className="mt-2.5 text-2xs tracking-wide text-sidebar-muted">
         Internal Management System

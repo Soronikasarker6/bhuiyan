@@ -18,7 +18,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Reset per request (and per Octane/worker request) — see CompanyContext.
+        $this->app->scoped(\App\Support\CompanyContext::class);
     }
 
     /**

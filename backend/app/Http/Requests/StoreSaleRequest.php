@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Sale;
+use App\Support\CompanyRules;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -26,7 +27,7 @@ class StoreSaleRequest extends FormRequest
             'paid_at_sale' => ['nullable', 'numeric', 'gte:0'],
             // Which Cash & Bank account a "paid at sale" amount lands in — falls
             // back to the system Cash account when omitted (see SalesService).
-            'account_id' => ['nullable', 'exists:accounts,id'],
+            'account_id' => ['nullable', CompanyRules::account()],
         ] + ($raw ? [
             // Raw material sale: one material, its net weight as entered at
             // billing, one rate. The line is built server-side from these

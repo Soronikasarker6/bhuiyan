@@ -10,6 +10,7 @@ import {
   Package,
   Receipt,
   Settings,
+  Store,
   TrendingUp,
   Users,
   Wallet,
@@ -175,9 +176,12 @@ export const pageTitles: Record<string, string> = navigation.reduce(
   {},
 )
 
-/** Longest-prefix match, so /customers/anything still highlights Customers. */
-export function activePath(pathname: string): string {
-  const matches = navigation
+/**
+ * Longest-prefix match, so /customers/anything still highlights Customers.
+ * `items` is the sidebar being drawn — Bhuiyan Industry's by default.
+ */
+export function activePath(pathname: string, items: NavItem[] = navigation): string {
+  const matches = items
     .map((item) => item.path)
     .filter((path) => pathname === path || (path !== '/' && pathname.startsWith(`${path}/`)))
     .sort((a, b) => b.length - a.length)
@@ -230,3 +234,23 @@ export function groupContaining(pathname: string): string | null {
   )
   return segment?.type === 'group' ? segment.name : null
 }
+
+// ------------------------------------------------------------ Bhuiyan Traders
+
+/**
+ * Bhuiyan Traders' own sidebar — shown only on Traders' pages (AppLayout
+ * shell="traders"). Deliberately NOT part of `navigation` above: Bhuiyan
+ * Industry's sidebar, page titles and active-link matching never see it.
+ */
+export const tradersNavigation: NavItem[] = [
+  {
+    label: 'Cash & Bank Ledger',
+    path: '/bhuiyan_trader',
+    icon: Store,
+    hint: 'Receipts, payments and transfers',
+    group: 'Bhuiyan Traders',
+    permission: PERMISSIONS.LEDGER_VIEW,
+  },
+]
+
+export const tradersNavigationSegments: NavSegment[] = buildNavigationSegments(tradersNavigation)

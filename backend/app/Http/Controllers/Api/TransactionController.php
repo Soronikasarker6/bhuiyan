@@ -8,6 +8,9 @@ use App\Models\Category;
 use App\Models\Transaction;
 use App\Services\CustomerLedgerService;
 use App\Services\LedgerService;
+use App\Support\Company;
+use App\Support\CompanyContext;
+use App\Support\CompanyRules;
 use App\Support\StaleWrite;
 use Illuminate\Http\Request;
 
@@ -54,7 +57,7 @@ class TransactionController extends Controller
         $data = $request->validate([
             'date' => ['required', 'date', 'before_or_equal:today'],
             'details' => ['nullable', 'string', 'max:255'],
-            'account_id' => ['required', 'exists:accounts,id'],
+            'account_id' => ['required', CompanyRules::account()],
             'direction' => ['required', 'in:in,out'],
             'category_id' => ['required', 'exists:categories,id'],
             'amount' => ['required', 'numeric', 'gt:0'],
@@ -69,6 +72,11 @@ class TransactionController extends Controller
         }
 
         if (! empty($data['customer_id'])) {
+            // Customers and their receivables belong to Bhuiyan Industry's
+            // books; Bhuiyan Traders' ledger records plain receipts only.
+            if (! app(CompanyContext::class)->is(Company::INDUSTRY)) {
+                return response()->json(['message' => 'Customer payments can only be recorded in the Bhuiyan Industry ledger.'], 422);
+            }
             if ($data['direction'] !== 'in') {
                 return response()->json(['message' => 'A customer can only be attached to money coming in.'], 422);
             }
@@ -108,8 +116,8 @@ class TransactionController extends Controller
 
         $data = $request->validate($isTransfer ? [
             'date' => ['required', 'date', 'before_or_equal:today'],
-            'from_account_id' => ['required', 'exists:accounts,id'],
-            'to_account_id' => ['required', 'exists:accounts,id'],
+            'from_account_id' => ['required', CompanyRules::account()],
+            'to_account_id' => ['required', CompanyRules::account()],
             'amount' => ['required', 'numeric', 'gt:0'],
             'details' => ['nullable', 'string', 'max:255'],
             'reason' => ['nullable', 'string', 'max:255'],
@@ -117,7 +125,7 @@ class TransactionController extends Controller
         ] : [
             'date' => ['required', 'date', 'before_or_equal:today'],
             'details' => ['nullable', 'string', 'max:255'],
-            'account_id' => ['required', 'exists:accounts,id'],
+            'account_id' => ['required', CompanyRules::account()],
             'direction' => ['required', 'in:in,out'],
             'category_id' => ['required', 'exists:categories,id'],
             'amount' => ['required', 'numeric', 'gt:0'],
@@ -148,8 +156,8 @@ class TransactionController extends Controller
     {
         $data = $request->validate([
             'date' => ['required', 'date', 'before_or_equal:today'],
-            'from_account_id' => ['required', 'exists:accounts,id'],
-            'to_account_id' => ['required', 'exists:accounts,id'],
+            'from_account_id' => ['required', CompanyRules::account()],
+            'to_account_id' => ['required', CompanyRules::account()],
             'amount' => ['required', 'numeric', 'gt:0'],
             'details' => ['nullable', 'string', 'max:255'],
             'reason' => ['nullable', 'string', 'max:255'],

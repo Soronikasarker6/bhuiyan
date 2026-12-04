@@ -44,9 +44,11 @@ const ReportsPage = lazy(() => import('@/pages/ReportsPage'))
 const SettingsPage = lazy(() => import('@/pages/SettingsPage'))
 const AuditHistoryPage = lazy(() => import('@/pages/AuditHistoryPage'))
 const CustomerInternalLedgerPage = lazy(() => import('@/pages/CustomerInternalLedgerPage'))
+const TradersLedgerPage = lazy(() => import('@/pages/TradersLedgerPage'))
 
 const PUBLIC_TITLE = 'Bhuiyan Industry — Limestone Manufacturer in Demra, Dhaka'
 const APP_TITLE = 'BHUIYAN INDUSTRY — Accounts & Production'
+const TRADERS_TITLE = 'BHUIYAN TRADERS — Cash & Bank Ledger'
 
 /**
  * index.html is written for the public homepage (title, description,
@@ -60,7 +62,7 @@ function SeoForRoute() {
   const isPublic = !__OFFLINE__ && pathname === '/'
 
   useEffect(() => {
-    document.title = isPublic ? PUBLIC_TITLE : APP_TITLE
+    document.title = isPublic ? PUBLIC_TITLE : pathname === '/bhuiyan_trader' ? TRADERS_TITLE : APP_TITLE
 
     let robots = document.querySelector<HTMLMetaElement>('meta[name="robots"]')
     if (isPublic) {
@@ -73,7 +75,7 @@ function SeoForRoute() {
       document.head.appendChild(robots)
     }
     robots.content = 'noindex, nofollow'
-  }, [isPublic])
+  }, [isPublic, pathname])
 
   return null
 }
@@ -93,7 +95,7 @@ function Page({ permission, children }: { permission: string | string[]; childre
 
 export function AppRouter() {
   const appRoutes = (
-    <Route element={<AppLayout />}>
+    <Route element={<AppLayout key="industry" />}>
       <Route path="/dashboard" element={<Page permission={PERMISSIONS.DASHBOARD_VIEW}><DashboardPage /></Page>} />
       <Route path="/import" element={<Page permission={PERMISSIONS.RAW_MATERIAL_VIEW}><ImportPage /></Page>} />
       <Route path="/production" element={<Page permission={PERMISSIONS.PRODUCTION_VIEW}><ProductionPage /></Page>} />
@@ -154,7 +156,17 @@ export function AppRouter() {
       <Routes>
         <Route path="/" element={<Lazy><LandingPage /></Lazy>} />
         <Route path="/login" element={<Lazy><LoginPage /></Lazy>} />
-        <Route element={<RequireAuth />}>{appRoutes}</Route>
+        <Route element={<RequireAuth />}>
+          {appRoutes}
+          {/* Bhuiyan Traders — the same app frame, but with Traders' own
+              sidebar and name (shell="traders"); nothing of it appears in
+              Bhuiyan Industry's frame. `key` remounts the layout when moving
+              between the two, so their sidebar state never mixes. Backend
+              build only: Traders' books live on the server. */}
+          <Route element={<AppLayout key="traders" shell="traders" />}>
+            <Route path="/bhuiyan_trader" element={<Page permission={PERMISSIONS.LEDGER_VIEW}><TradersLedgerPage /></Page>} />
+          </Route>
+        </Route>
       </Routes>
     </>
   )
