@@ -25,6 +25,7 @@ class RoleSeeder extends Seeder
         Permissions::PRODUCTION_REVERSE,
         Permissions::RAW_MATERIAL_REVERSE,
         Permissions::RAW_MATERIAL_REOPEN,
+        Permissions::BACKUP_MANAGE,
     ];
 
     public function run(): void

@@ -29,6 +29,9 @@ export const ACTION_LABELS: Record<string, string> = {
   PASSWORD_CHANGE: 'Password reset',
   PERMISSION_CHANGE: 'Permission change',
   DATA_RESET: 'Data reset',
+  BACKUP_RUN: 'Backup started',
+  BACKUP_DOWNLOAD: 'Backup downloaded',
+  BACKUP_SETTINGS: 'Backup settings',
 }
 
 /** Badge tone per action — destructive things should look destructive at a glance. */
@@ -51,6 +54,9 @@ export const ACTION_TONE: Record<string, 'success' | 'brass' | 'destructive' | '
   PASSWORD_CHANGE: 'destructive',
   PERMISSION_CHANGE: 'destructive',
   DATA_RESET: 'destructive',
+  BACKUP_RUN: 'outline',
+  BACKUP_DOWNLOAD: 'brass',
+  BACKUP_SETTINGS: 'destructive',
 }
 
 export function actionLabel(action: AuditActionName | string): string {

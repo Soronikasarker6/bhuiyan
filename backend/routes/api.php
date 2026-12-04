@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\CustomerInternalLedgerController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\LedgerClosingController;
 use App\Http\Controllers\Api\MeshSizeController;
+use App\Http\Controllers\Api\OffsiteBackupController;
 use App\Http\Controllers\Api\PermissionController;
 use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\ProductionEntryController;
@@ -219,6 +220,20 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('export', [BackupController::class, 'export']);
         Route::post('reset', [BackupController::class, 'reset']);
         Route::post('clear-transactional', [BackupController::class, 'clearTransactional']);
+    });
+
+    // Settings → Backups: daily off-site backup to Google Drive. Admin only —
+    // a downloaded backup is every record in the system.
+    Route::middleware('permission:'.P::BACKUP_MANAGE)->prefix('backups')->group(function () {
+        Route::get('status', [OffsiteBackupController::class, 'status']);
+        Route::get('runs', [OffsiteBackupController::class, 'runs']);
+        Route::get('downloads', [OffsiteBackupController::class, 'downloads']);
+        Route::post('run', [OffsiteBackupController::class, 'run'])->middleware('throttle:6,1');
+        Route::get('latest/download', [OffsiteBackupController::class, 'downloadLatest'])->middleware('throttle:10,1');
+        Route::get('runs/{run}/download', [OffsiteBackupController::class, 'download'])->middleware('throttle:10,1');
+        Route::post('drive/test', [OffsiteBackupController::class, 'testDrive'])->middleware('throttle:10,1');
+        Route::post('drive/connect', [OffsiteBackupController::class, 'connect']);
+        Route::delete('drive', [OffsiteBackupController::class, 'disconnect']);
     });
 
     // -------------------------------------------------------------- Users & Roles

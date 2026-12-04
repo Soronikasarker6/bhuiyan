@@ -112,6 +112,14 @@ class Permissions
      */
     public const AUDIT_VIEW = 'AUDIT_VIEW';
 
+    /**
+     * The Backup console (/backup): run a backup, connect Google Drive, and download
+     * complete backups of the whole database. A downloaded backup is every
+     * record in the system, so — like AUDIT_VIEW — Admin only (RoleSeeder,
+     * and granted on deploy by the 2026_12_01_000000 migration).
+     */
+    public const BACKUP_MANAGE = 'BACKUP_MANAGE';
+
     /** @return list<string> every permission name, for seeding and the role editor's checklist. */
     public static function all(): array
     {

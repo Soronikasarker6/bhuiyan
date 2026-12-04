@@ -27,6 +27,9 @@ export type AuditActionName =
   | 'PASSWORD_CHANGE'
   | 'PERMISSION_CHANGE'
   | 'DATA_RESET'
+  | 'BACKUP_RUN'
+  | 'BACKUP_DOWNLOAD'
+  | 'BACKUP_SETTINGS'
 
 /** The table row. Deliberately without before/after — a listing stays small. */
 export interface AuditLogRow {

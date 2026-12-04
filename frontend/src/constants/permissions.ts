@@ -88,6 +88,13 @@ export const PERMISSIONS = {
    * menu item here is a courtesy, never the control.
    */
   AUDIT_VIEW: 'AUDIT_VIEW',
+
+  /**
+   * The Backup console (/backup) — run backups, connect Google Drive, and download
+   * complete backups (every record in the system). Admin-only, enforced
+   * server-side on every backup route.
+   */
+  BACKUP_MANAGE: 'BACKUP_MANAGE',
 } as const
 
 export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS]
@@ -171,6 +178,7 @@ export const PERMISSION_GROUPS: Array<{ label: string; permissions: Permission[]
   },
   { label: 'Roles', permissions: [PERMISSIONS.ROLES_VIEW, PERMISSIONS.ROLES_EDIT] },
   { label: 'Audit History', permissions: [PERMISSIONS.AUDIT_VIEW] },
+  { label: 'Backups', permissions: [PERMISSIONS.BACKUP_MANAGE] },
   // Its own group, not folded into Customers: granting it is a much bigger
   // decision than any of the operational customer permissions, and the role
   // editor should not let it be ticked by accident alongside them.

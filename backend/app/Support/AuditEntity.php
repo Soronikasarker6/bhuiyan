@@ -54,6 +54,8 @@ class AuditEntity
 
     public const SYSTEM = 'System';
 
+    public const BACKUP = 'Backup';
+
     /** entity_type => the module label the Audit History screen shows. */
     public const MODULES = [
         self::CASH_TRANSACTION => 'Cash & Bank Ledger',
@@ -75,6 +77,7 @@ class AuditEntity
         self::CATEGORY => 'Settings — Categories',
         self::AUTH => 'Authentication',
         self::SYSTEM => 'System',
+        self::BACKUP => 'Backups',
     ];
 
     public static function moduleFor(string $entityType): string

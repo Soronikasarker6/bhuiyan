@@ -57,6 +57,15 @@ class AuditAction
     /** Backup restore / "clear all entries" — system-wide destructive operations. */
     public const DATA_RESET = 'DATA_RESET';
 
+    /** An Admin started an off-site backup by hand (scheduled runs are in the backup history). */
+    public const BACKUP_RUN = 'BACKUP_RUN';
+
+    /** A complete backup left the server — downloaded by an Admin, e.g. to deliver to the client. */
+    public const BACKUP_DOWNLOAD = 'BACKUP_DOWNLOAD';
+
+    /** Google Drive backup storage connected or disconnected. */
+    public const BACKUP_SETTINGS = 'BACKUP_SETTINGS';
+
     /** @return list<string> */
     public static function all(): array
     {

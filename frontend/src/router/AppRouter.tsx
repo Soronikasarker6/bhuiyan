@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AppLayout } from '@/layouts/AppLayout'
+import { BackupLayout } from '@/layouts/BackupLayout'
 import { PageSkeleton } from '@/components/PageSkeleton'
 import { PERMISSIONS } from '@/constants/permissions'
 import { RequireAuth } from './RequireAuth'
@@ -43,6 +44,7 @@ const ClosingPage = lazy(() => import('@/pages/ClosingPage'))
 const ReportsPage = lazy(() => import('@/pages/ReportsPage'))
 const SettingsPage = lazy(() => import('@/pages/SettingsPage'))
 const AuditHistoryPage = lazy(() => import('@/pages/AuditHistoryPage'))
+const BackupsPage = lazy(() => import('@/pages/BackupsPage'))
 const CustomerInternalLedgerPage = lazy(() => import('@/pages/CustomerInternalLedgerPage'))
 
 const PUBLIC_TITLE = 'Bhuiyan Industry — Limestone Manufacturer in Demra, Dhaka'
@@ -154,7 +156,14 @@ export function AppRouter() {
       <Routes>
         <Route path="/" element={<Lazy><LandingPage /></Lazy>} />
         <Route path="/login" element={<Lazy><LoginPage /></Lazy>} />
-        <Route element={<RequireAuth />}>{appRoutes}</Route>
+        <Route element={<RequireAuth />}>
+          {appRoutes}
+          {/* The Backup console — its own standalone page, outside the main
+              app shell and its navigation. Same sign-in, Admin-only. */}
+          <Route element={<BackupLayout />}>
+            <Route path="/backup" element={<Page permission={PERMISSIONS.BACKUP_MANAGE}><BackupsPage /></Page>} />
+          </Route>
+        </Route>
       </Routes>
     </>
   )
