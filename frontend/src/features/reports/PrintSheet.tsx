@@ -473,6 +473,18 @@ function SheetTop({ payload, profile }: { payload: PrintPayload; profile: Compan
 }
 
 /**
+ * A figure in a right-aligned (numeric) column keeps its parts together on
+ * paper — "৳ 19,200" or "4.00 Ton" never splits with the symbol on one line
+ * and the number on the next. Print only; the CSV keeps plain spaces. The
+ * fit-to-width pass measures this too, and `overflow-wrap` still breaks a
+ * figure as a last resort, so nothing can run off the page.
+ */
+function printCell(value: string | undefined, align: PrintColumn['align']): string {
+  const text = value ?? ''
+  return align === 'right' ? text.replace(/ /g, '\u00a0') : text
+}
+
+/**
  * The ruled table — rows `[rowStart, rowEnd)` of it, under its column header.
  * Every page that prints rows prints the header too, so a page torn out of a
  * ledger still says what its columns are.
@@ -527,7 +539,7 @@ function SheetTable({
                   fontFamily: column.align === 'right' ? 'monospace' : undefined,
                 }}
               >
-                {row[column.key] ?? ''}
+                {printCell(row[column.key], column.align)}
               </td>
             ))}
           </tr>
@@ -555,7 +567,7 @@ function SheetTable({
                   fontFamily: column.align === 'right' ? 'monospace' : undefined,
                 }}
               >
-                {payload.totals?.[column.key] ?? (index === 0 ? 'Total' : '')}
+                {printCell(payload.totals?.[column.key] ?? (index === 0 ? 'Total' : ''), column.align)}
               </td>
             ))}
           </tr>

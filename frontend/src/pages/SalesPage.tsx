@@ -6,6 +6,7 @@ import { Section } from '@/components/PageHeader'
 import { StatCard, StatGrid } from '@/components/StatCard'
 import { Money, Num } from '@/components/Money'
 import { EmptyState } from '@/components/EmptyState'
+import { ExportMenu } from '@/components/ExportMenu'
 import { Button } from '@/components/ui/button'
 import { DateRangePicker } from '@/components/ui/date-range-picker'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -40,6 +41,7 @@ import { kgToTons } from '@/utils/imports'
 import { bagKgOf } from '@/utils/products'
 import { availableBags as availableBagsFor } from '@/utils/productionStock'
 import { downloadTextFile } from '@/utils/download'
+import { salesRegisterPayload, salesRegisterTotals } from '@/utils/salesRegister'
 import { defaultCashAccountId } from '@/utils/ledger'
 import {
   firstDayOfMonth,
@@ -76,6 +78,7 @@ export default function SalesPage() {
   } = useAppData()
   const { print } = usePrint()
   const canCreate = usePermission(PERMISSIONS.SALES_CREATE)
+  const canViewRate = usePermission(PERMISSIONS.SALES_RATE_VIEW)
 
   const products = useMemo(() => activeProducts(data.products), [data.products])
   const meshSizes = useMemo(() => activeMeshSizes(data.meshSizes), [data.meshSizes])
@@ -102,6 +105,19 @@ export default function SalesPage() {
   const [to, setTo] = useState('')
   const [customerFilter, setCustomerFilter] = useState(ALL)
   const [saleTypeFilter, setSaleTypeFilter] = useState<SaleType | typeof ALL>(ALL)
+  const [productFilter, setProductFilter] = useState(ALL)
+
+  /**
+   * Every product, inactive ones included (marked), alphabetically: an old
+   * sale of a product that has since been switched off must still be
+   * findable — filtering by active products only would hide it.
+   */
+  const productOptions = useMemo(
+    () => [...data.products].sort((a, b) => a.name.localeCompare(b.name)),
+    [data.products],
+  )
+  const productId = productFilter === ALL ? undefined : productFilter
+  const selectedProduct = productId ? data.products.find((p) => p.id === productId) : undefined
 
   const filteredSales = useMemo(
     () =>
@@ -110,9 +126,25 @@ export default function SalesPage() {
         to: to || undefined,
         customerId: customerFilter === ALL ? undefined : customerFilter,
         saleType: saleTypeFilter === ALL ? undefined : saleTypeFilter,
+        productId,
       }),
-    [sales, from, to, customerFilter, saleTypeFilter],
+    [sales, from, to, customerFilter, saleTypeFilter, productId],
   )
+
+  /**
+   * With a product chosen, an invoice can still carry other products — so
+   * tons and amounts come from that product's lines only, never the whole
+   * invoice. Paid/Due can't be split by product and stay whole-invoice.
+   */
+  const registerTotals = useMemo(() => salesRegisterTotals(filteredSales, productId), [filteredSales, productId])
+  const filtersActive = Boolean(from || to || customerFilter !== ALL || saleTypeFilter !== ALL || productId)
+  const clearFilters = () => {
+    setFrom('')
+    setTo('')
+    setCustomerFilter(ALL)
+    setSaleTypeFilter(ALL)
+    setProductFilter(ALL)
+  }
 
   /** Which kind of sale the create form records. */
   const [newSaleType, setNewSaleType] = useState<SaleType>('finished_product')
@@ -473,9 +505,53 @@ export default function SalesPage() {
     [buildInvoicePayload],
   )
 
+  /** The register export: exactly what the filters above select, one row per invoice line. */
+  const buildRegisterPayload = useCallback((): PrintPayload => {
+    const rangeLabel =
+      from && to ? `${formatDate(from)} – ${formatDate(to)}`
+        : from ? `From ${formatDate(from)}`
+          : to ? `Up to ${formatDate(to)}`
+            : 'All dates'
+    const customer = customerFilter === ALL ? undefined : data.customers.find((c) => c.id === customerFilter)
+    return salesRegisterPayload({
+      sales: filteredSales,
+      productId,
+      productName: selectedProduct?.name,
+      canViewRate,
+      rangeLabel,
+      filters: [
+        ...(customer ? [{ label: 'Customer', value: customerDisplayLabel(customer) }] : []),
+        ...(saleTypeFilter !== ALL ? [{ label: 'Sale type', value: SALE_TYPE_LABEL[saleTypeFilter] }] : []),
+      ],
+    })
+  }, [from, to, customerFilter, saleTypeFilter, data.customers, filteredSales, productId, selectedProduct, canViewRate])
+
+  const registerFilename = useCallback(() => {
+    const slug = selectedProduct ? `-${selectedProduct.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}` : ''
+    return `sales-register${slug}-${todayISO()}.csv`
+  }, [selectedProduct])
+
+  const exportRegisterCsv = useCallback(() => {
+    downloadTextFile(registerFilename(), printPayloadToCsv(buildRegisterPayload()), 'text/csv;charset=utf-8;')
+    toast.success('Sales register exported', {
+      description: `${filteredSales.length} ${filteredSales.length === 1 ? 'invoice' : 'invoices'} saved as CSV.`,
+    })
+  }, [buildRegisterPayload, registerFilename, filteredSales.length])
+
+  const exportRegisterPdf = useCallback(() => print(buildRegisterPayload()), [buildRegisterPayload, print])
+
   usePageHeader({
     title: 'Sales',
     description: data.customers.length > 0 ? 'Who bought what, at what rate, and on which truck.' : undefined,
+    actions:
+      data.customers.length > 0 ? (
+        <ExportMenu
+          label="Export register"
+          onCsv={exportRegisterCsv}
+          onPdf={exportRegisterPdf}
+          disabled={filteredSales.length === 0}
+        />
+      ) : undefined,
   })
 
   if (loading) return <PageSkeleton />
@@ -500,31 +576,95 @@ export default function SalesPage() {
     )
   }
 
+  // Paid/Due belong to whole invoices; say so when some of them also carry other products.
+  const mixedNote =
+    productId && registerTotals.mixedInvoices > 0 ? (
+      <span
+        className="block truncate text-2xs text-muted-foreground"
+        title={`Paid and due are whole-invoice figures — ${registerTotals.mixedInvoices} of these invoices also include other products`}
+      >
+        Whole invoices · {registerTotals.mixedInvoices} mixed
+      </span>
+    ) : undefined
+
   return (
     <div>
       <StatGrid columns={5} className="mb-4">
-        <StatCard label="Total sales" icon={Receipt} accent="brass" value={<Money value={totalAmount} size="2xl" weight="bold" />} footer={<span className="text-2xs text-muted-foreground">{filteredSales.length} invoices</span>} />
+        <StatCard
+          label="Total sales"
+          icon={Receipt}
+          accent="brass"
+          value={<Money value={productId ? registerTotals.amount : totalAmount} size="2xl" weight="bold" />}
+          footer={
+            <span
+              className="block truncate text-2xs text-muted-foreground"
+              title={productId ? `Only ${selectedProduct?.name ?? 'this product'}'s lines are counted` : undefined}
+            >
+              {filteredSales.length} {filteredSales.length === 1 ? 'invoice' : 'invoices'}
+              {productId ? ` · ${selectedProduct?.name ?? 'product'} only` : ''}
+            </span>
+          }
+        />
         <StatCard
           label="Total TON sold"
           icon={Scale}
           accent="primary"
           value={
             <span className="font-mono text-2xl font-bold tabular tracking-tight sm:text-[1.75rem]">
-              {formatTons(totalTonSold)}
+              {formatTons(productId ? registerTotals.ton : totalTonSold)}
               <span className="ml-1 font-sans text-[0.85em] text-muted-foreground">Ton</span>
             </span>
           }
         />
-        <StatCard label="Total paid" icon={Wallet} accent="success" value={<Money value={totalPaid} size="2xl" weight="bold" tone="positive" />} />
-        <StatCard label="Total due" icon={Wallet} accent={totalDue > 0 ? 'primary' : 'success'} value={<Money value={totalDue} size="2xl" weight="bold" tone={totalDue > 0 ? 'negative' : 'positive'} />} />
+        <StatCard
+          label="Total paid"
+          icon={Wallet}
+          accent="success"
+          value={<Money value={totalPaid} size="2xl" weight="bold" tone="positive" />}
+          footer={mixedNote}
+        />
+        <StatCard
+          label="Total due"
+          icon={Wallet}
+          accent={totalDue > 0 ? 'primary' : 'success'}
+          value={<Money value={totalDue} size="2xl" weight="bold" tone={totalDue > 0 ? 'negative' : 'positive'} />}
+          footer={mixedNote}
+        />
         <StatCard label="Total invoices" icon={Receipt} accent="neutral" value={<Num value={filteredSales.length} size="2xl" className="font-bold" />} />
       </StatGrid>
 
-      <Section title="Date, customer & type filter" className="mb-4">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <Section
+        title="Date, customer, product & type filter"
+        className="mb-4"
+        actions={
+          filtersActive ? (
+            <Button type="button" variant="ghost" size="sm" onClick={clearFilters}>
+              Clear all filters
+            </Button>
+          ) : undefined
+        }
+      >
+        {/* Four columns on wide screens, two below 1280px. The date column keeps
+            a 17rem minimum — the date range picker has a minimum width of its
+            own, and squeezing it further pushes it under the Customer field.
+            The quick ranges sit under the date picker they set, instead of in
+            a fifth column. */}
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(17rem,1.3fr)_repeat(3,minmax(0,1fr))] [&>*]:min-w-0">
           <div>
             <label htmlFor="sales-date-range" className="mb-1.5 block text-2xs font-semibold uppercase tracking-wider text-muted-foreground">Date range</label>
             <DateRangePicker id="sales-date-range" from={from} to={to} onChange={(f, t) => { setFrom(f); setTo(t) }} />
+            <div className="mt-2 flex flex-wrap items-center gap-1.5" role="group" aria-label="Quick date range">
+              {datePresets.map((preset) => (
+                <Button key={preset.label} type="button" variant="outline" size="sm" onClick={() => { setFrom(preset.from); setTo(preset.to) }}>
+                  {preset.label}
+                </Button>
+              ))}
+              {(from || to) && (
+                <Button type="button" variant="ghost" size="sm" onClick={() => { setFrom(''); setTo('') }}>
+                  All time
+                </Button>
+              )}
+            </div>
           </div>
           <div>
             <label className="mb-1.5 block text-2xs font-semibold uppercase tracking-wider text-muted-foreground">Customer</label>
@@ -533,6 +673,21 @@ export default function SalesPage() {
               <SelectContent>
                 <SelectItem value={ALL}>All customers</SelectItem>
                 {data.customers.map((c) => <SelectItem key={c.id} value={c.id}>{customerDisplayLabel(c)}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <label htmlFor="sales-product-filter" className="mb-1.5 block text-2xs font-semibold uppercase tracking-wider text-muted-foreground">Product</label>
+            <Select value={productFilter} onValueChange={setProductFilter}>
+              <SelectTrigger id="sales-product-filter"><SelectValue placeholder="All products" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL}>All products</SelectItem>
+                {productOptions.map((p) => (
+                  <SelectItem key={p.id} value={p.id}>
+                    {p.name}
+                    {p.active ? '' : ' (inactive)'}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>
@@ -546,21 +701,6 @@ export default function SalesPage() {
                 <SelectItem value="raw_material">{SALE_TYPE_LABEL.raw_material} sales</SelectItem>
               </SelectContent>
             </Select>
-          </div>
-          <div>
-            <label className="mb-1.5 block text-2xs font-semibold uppercase tracking-wider text-muted-foreground">Quick range</label>
-            <div className="flex flex-wrap gap-1.5">
-              {datePresets.map((preset) => (
-                <Button key={preset.label} type="button" variant="outline" size="sm" onClick={() => { setFrom(preset.from); setTo(preset.to) }}>
-                  {preset.label}
-                </Button>
-              ))}
-              {(from || to) && (
-                <Button type="button" variant="ghost" size="sm" onClick={() => { setFrom(''); setTo('') }}>
-                  All time
-                </Button>
-              )}
-            </div>
           </div>
         </div>
       </Section>
@@ -604,6 +744,7 @@ export default function SalesPage() {
         onExportPdf={printInvoice}
         lockReason={lockReason}
         onReverse={reverseSale}
+        filtered={filtersActive}
       />
 
       <EditSaleDialog

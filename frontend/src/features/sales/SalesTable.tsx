@@ -36,6 +36,7 @@ export function SalesTable({
   onExportPdf,
   lockReason = () => undefined,
   onReverse,
+  filtered = false,
 }: {
   sales: SaleSummary[]
   onDelete: (saleId: string) => void | Promise<void>
@@ -50,6 +51,8 @@ export function SalesTable({
   lockReason?: (sale: SaleSummary) => string | undefined
   /** Admin correction for a locked raw material sale — see SalesService::reverseSale(). */
   onReverse?: (sale: SaleSummary, input: { reason: string; date: string }) => Promise<void>
+  /** The page's filters are narrowing the list — an empty list then means "no match", not "no sales yet". */
+  filtered?: boolean
 }) {
   const canDelete = usePermission(PERMISSIONS.SALES_DELETE)
   const canViewRate = usePermission(PERMISSIONS.SALES_RATE_VIEW)
@@ -83,7 +86,7 @@ export function SalesTable({
   return (
     <Section
       title="Sales register"
-      description={`${sales.length} invoices`}
+      description={`${sales.length} ${sales.length === 1 ? 'invoice' : 'invoices'}`}
       actions={
         <div className="relative">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
@@ -101,7 +104,11 @@ export function SalesTable({
       noPadding
     >
       {sales.length === 0 ? (
-        <EmptyState icon={Receipt} size="sm" title="No sales recorded yet" description="Record the first invoice above." />
+        filtered ? (
+          <EmptyState icon={Search} size="sm" title="No sales match these filters" description="Widen the date range or clear a filter above." />
+        ) : (
+          <EmptyState icon={Receipt} size="sm" title="No sales recorded yet" description="Record the first invoice above." />
+        )
       ) : sorted.length === 0 ? (
         <EmptyState icon={Search} size="sm" title="No matches" description="Try a different search." />
       ) : (

@@ -128,7 +128,10 @@
 }
 
 @media print {
-  .no-print {
+  .no-print,
+  /* On-screen notifications (sonner) — an "exported" toast still showing
+     when the print dialog opens must not end up on the paper. */
+  [data-sonner-toaster] {
     display: none !important;
   }
 
