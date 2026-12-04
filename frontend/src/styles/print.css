@@ -12,16 +12,39 @@
    also laid out off-screen (`.print-measure`) to measure it before it is cut
    into pages, and that measurement must use exactly the printed styles. On
    screen the sheet is otherwise hidden, so nothing else sees these. */
+/* `--print-scale` shrinks a table whose columns need more than the page
+   width (set by PrintSheet when it measures the sheet). 1 = normal size. */
+.print-sheet {
+  --print-scale: 1;
+}
+
 .print-sheet table {
+  /* No max-width: the measuring pass relies on an over-wide table growing
+     past its container, which is how it knows to scale the text down. */
   width: 100%;
   border-collapse: collapse;
-  font-size: 10.5pt;
+  font-size: calc(10.5pt * var(--print-scale));
 }
 
 .print-sheet th,
 .print-sheet td {
   border: 1px solid #999;
-  padding: 5px 8px;
+  padding: calc(5px * var(--print-scale)) calc(8px * var(--print-scale));
+  /* Last resort when even the smallest scale is too wide: wrap a long word
+     inside its cell rather than letting the column run off the page. Unlike
+     `anywhere`, this does not shrink the measured minimum widths, so text is
+     scaled down first and only broken mid-word if that is still not enough. */
+  overflow-wrap: break-word;
+}
+
+/* While measuring, words must not break: Chrome lets `break-word` shrink a
+   table cell's minimum width, which would hide that the table is too wide
+   and skip the text scaling, splitting "Limestone" or "10.00" mid-word
+   instead. Measured unbroken, the table shrinks its text until whole words
+   fit; the final pages keep `break-word` only as a safety net. */
+.print-measure th,
+.print-measure td {
+  overflow-wrap: normal;
 }
 
 .print-sheet thead {
@@ -38,12 +61,16 @@
   display: flow-root;
 }
 
-/* Off-screen, at the printed content width (A4 less the 14mm margins). */
+/* Off-screen, at a conservative printed content width. Chrome prints A4 at
+   182mm (less the 14mm `@page` margins), but Safari keeps wider margins of
+   its own. Measuring at the narrower width means rows wrap at least as much
+   as they will on paper, so page heights are never under-estimated, and the
+   percentage column widths then simply stretch on a wider page. */
 .print-measure {
   position: absolute;
   top: 0;
   left: -10000px;
-  width: 182mm;
+  width: 170mm;
   visibility: hidden;
   pointer-events: none;
 }
@@ -52,6 +79,7 @@
    browser's printable area, forced onto its own sheet. */
 .print-page {
   position: relative;
+  width: 100%;
   height: 245mm;
   overflow: hidden;
   break-after: page;

@@ -130,11 +130,26 @@ const MM = 96 / 25.4
 const PAGE_HEIGHT_MM = 245
 const PAGE_FILL_PX = (PAGE_HEIGHT_MM - 4) * MM
 
+/**
+ * Text sizes tried, largest first, until the table fits the page width.
+ * 0.62 of 10.5pt is about 6.5pt, still legible on paper. Below that, cells
+ * wrap instead (`overflow-wrap: break-word` in print.css), so a column is
+ * never cut off at the right edge.
+ */
+const FIT_SCALES = [1, 0.93, 0.86, 0.8, 0.74, 0.68, 0.62]
+
 interface SheetLayout {
   payload: PrintPayload
   profile: CompanyProfile
-  /** Column widths (px) from the measured table, so every page's table matches. */
+  /**
+   * Column widths as percentages of the table, from the measured table, so
+   * every page's table matches. Percentages rather than pixels: the browser's
+   * printable width differs (Chrome vs Safari margins), and a pixel width
+   * frozen at one of them overflows, and is clipped on, a narrower page.
+   */
   colWidths: number[]
+  /** Text scale that made the table fit the page width (1 = normal). */
+  scale: number
   pages: PageSpec[]
 }
 
@@ -162,11 +177,35 @@ function PrintSheet({ payload }: { payload: PrintPayload }) {
     const top = root.querySelector<HTMLElement>('[data-part="top"]')!
     const tail = root.querySelector<HTMLElement>('[data-part="tail"]')!
 
-    // Freeze the auto-sized column widths first: every page then renders its
-    // table with exactly these widths, so rows wrap — and measure — the same.
-    const colWidths = [...table.tHead!.rows[0].cells].map((cell) => cell.getBoundingClientRect().width)
+    // Fit the width first: shrink the text step by step until the table's
+    // columns no longer need more room than the page has. An auto-layout
+    // table at `width: 100%` only grows past its container when its content
+    // cannot fit, so its width is the test.
+    // Start from the natural, auto-sized table every time: a previous pass
+    // (React runs this effect twice in development) leaves it fixed-layout
+    // with frozen widths, and a fixed table never grows, so it would always
+    // appear to fit.
+    table.style.tableLayout = ''
+    table.querySelectorAll('col').forEach((col) => {
+      col.style.width = ''
+    })
+
+    const available = root.getBoundingClientRect().width
+    let scale = FIT_SCALES[0]
+    for (const candidate of FIT_SCALES) {
+      scale = candidate
+      root.style.setProperty('--print-scale', String(candidate))
+      if (table.getBoundingClientRect().width <= available + 0.5) break
+    }
+
+    // Then freeze the auto-sized column widths, as shares of the table: every
+    // page renders its table with these proportions, so rows wrap — and
+    // measure — the same, at whatever width the browser prints.
+    const cellWidths = [...table.tHead!.rows[0].cells].map((cell) => cell.getBoundingClientRect().width)
+    const totalWidth = cellWidths.reduce((sum, width) => sum + width, 0) || 1
+    const colWidths = cellWidths.map((width) => (width / totalWidth) * 100)
     table.querySelectorAll('col').forEach((col, index) => {
-      col.style.width = `${colWidths[index]}px`
+      col.style.width = `${colWidths[index]}%`
     })
     table.style.tableLayout = 'fixed'
 
@@ -186,7 +225,7 @@ function PrintSheet({ payload }: { payload: PrintPayload }) {
       },
       PAGE_FILL_PX,
     )
-    setLayout({ payload, profile, colWidths, pages })
+    setLayout({ payload, profile, colWidths, scale, pages })
   }, [current, payload, profile])
 
   if (!current) {
@@ -204,7 +243,11 @@ function PrintSheet({ payload }: { payload: PrintPayload }) {
   }
 
   return (
-    <div className="print-sheet hidden" aria-hidden>
+    <div
+      className="print-sheet hidden"
+      aria-hidden
+      style={{ '--print-scale': current.scale } as React.CSSProperties}
+    >
       {current.pages.map((page, index) => (
         <section key={index} className="print-page">
           {/* The company seal, centred behind this page's content. */}
@@ -451,7 +494,7 @@ function SheetTable({
     <table className="print-table" style={colWidths ? { tableLayout: 'fixed' } : undefined}>
       <colgroup>
         {payload.columns.map((column, index) => (
-          <col key={column.key} style={colWidths ? { width: colWidths[index] } : undefined} />
+          <col key={column.key} style={colWidths ? { width: `${colWidths[index]}%` } : undefined} />
         ))}
       </colgroup>
       <thead>
@@ -462,7 +505,7 @@ function SheetTable({
               style={{
                 background: '#eee',
                 textAlign: column.align ?? 'left',
-                fontSize: '9pt',
+                fontSize: 'calc(9pt * var(--print-scale))',
                 textTransform: 'uppercase',
                 letterSpacing: '0.04em',
               }}
