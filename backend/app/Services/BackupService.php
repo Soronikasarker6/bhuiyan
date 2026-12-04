@@ -16,6 +16,7 @@ use App\Models\SaleItem;
 use App\Models\Transaction;
 use App\Models\UnitOfMeasure;
 use App\Models\WastageEntry;
+use App\Support\Company;
 use Database\Seeders\DemoDataSeeder;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -50,6 +51,11 @@ class BackupService
                 'customer_transactions' => CustomerTransaction::withTrashed()->get(),
                 'transactions' => Transaction::withTrashed()->get(),
                 'ledger_closings' => LedgerClosing::with('balances')->get(),
+                // Bhuiyan Traders' separate books. Account/Transaction are
+                // company-scoped, so the two keys above hold Industry's rows
+                // only; without these the export would silently drop Traders.
+                'traders_accounts' => Account::ofCompany(Company::TRADERS)->get(),
+                'traders_transactions' => Transaction::ofCompany(Company::TRADERS)->withTrashed()->get(),
             ],
         ];
     }

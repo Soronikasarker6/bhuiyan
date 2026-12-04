@@ -18,6 +18,7 @@ import { cn } from '@/utils/cn'
 import { useAppData } from '@/hooks/useAppData'
 import { useAuth } from '@/hooks/useAuth'
 import { usePageHeaderContent } from '@/hooks/usePageHeader'
+import { useShell } from './shell'
 import { formatDateLong, todayISO } from '@/utils/format'
 import { allMeshStock } from '@/utils/productionStock'
 
@@ -57,6 +58,7 @@ export function Header({ onOpenNav }: { onOpenNav: () => void }) {
   const { data, persistent } = useAppData()
   const identity = useAccountIdentity()
   const { title, description, actions } = usePageHeaderContent()
+  const shell = useShell()
   const [accountMenuOpen, setAccountMenuOpen] = useState(false)
   const [confirmLogOut, setConfirmLogOut] = useState(false)
 
@@ -149,7 +151,8 @@ export function Header({ onOpenNav }: { onOpenNav: () => void }) {
           </span>
         </p>
 
-        <NotificationBell alerts={alerts} />
+        {/* Stock and month-end alerts are Bhuiyan Industry's — not shown in Traders' frame. */}
+        {shell.id === 'industry' && <NotificationBell alerts={alerts} />}
 
         <DropdownMenu.Root open={accountMenuOpen} onOpenChange={setAccountMenuOpen}>
           <DropdownMenu.Trigger asChild>

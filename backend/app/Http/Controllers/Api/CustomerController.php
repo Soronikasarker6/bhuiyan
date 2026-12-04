@@ -9,6 +9,7 @@ use App\Services\AuditLogger;
 use App\Services\CustomerLedgerService;
 use App\Support\AuditAction;
 use App\Support\AuditEntity;
+use App\Support\CompanyRules;
 use App\Support\StaleWrite;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -138,7 +139,7 @@ class CustomerController extends Controller
             'date' => ['required', 'date'],
             'amount' => ['required', 'numeric', 'gt:0'],
             'method' => ['nullable', 'string', 'max:40'],
-            'account_id' => ['nullable', 'exists:accounts,id'],
+            'account_id' => ['nullable', CompanyRules::account()],
             'description' => ['nullable', 'string', 'max:255'],
             'reason' => ['nullable', 'string', 'max:255'],
         ]);
@@ -159,7 +160,7 @@ class CustomerController extends Controller
             'date' => ['required', 'date'],
             'amount' => ['required', 'numeric', 'gt:0'],
             'method' => ['nullable', 'string', 'max:40'],
-            'account_id' => ['nullable', 'exists:accounts,id'],
+            'account_id' => ['nullable', CompanyRules::account()],
             'reason' => ['nullable', 'string', 'max:255'],
             'expected_updated_at' => ['nullable', 'string'],
         ]);

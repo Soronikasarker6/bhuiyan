@@ -15,13 +15,16 @@ import type {
 import { productService } from './productService'
 import { meshSizeService } from './meshSizeService'
 import { unitOfMeasureService } from './unitOfMeasureService'
-import { accountService } from './accountService'
+import { accountService, type createAccountService } from './accountService'
 import { categoryService } from './categoryService'
 import { customerService } from './customerService'
 import { shipmentService } from './shipmentService'
 import { wastageService } from './wastageService'
 import { productionService } from './productionService'
-import { ledgerService } from './ledgerService'
+import { ledgerService, type createLedgerService } from './ledgerService'
+
+type LedgerApi = ReturnType<typeof createLedgerService>
+type AccountApi = ReturnType<typeof createAccountService>
 
 /**
  * Translates a full-array `update(slice, next)` / `updateMany(patch)` call —
@@ -102,11 +105,14 @@ const syncUnitsOfMeasure = simple<UnitOfMeasure>({
   remove: (id) => unitOfMeasureService.remove(id),
 })
 
-const syncAccounts = simple<Account>({
-  create: (a) => accountService.create(a.name, a.kind),
-  update: (id, a) => accountService.update(id, a.name, a.kind),
-  remove: (id) => accountService.remove(id),
-})
+/** Saves the difference between two account lists — Industry's by default, or Traders' with its service. */
+export function syncAccounts(current: Account[], next: Account[], service: AccountApi = accountService) {
+  return simple<Account>({
+    create: (a) => service.create(a.name, a.kind),
+    update: (id, a) => service.update(id, a.name, a.kind),
+    remove: (id) => service.remove(id),
+  })(current, next)
+}
 
 const syncCategories = simple<Category>({
   create: (c) => categoryService.create(c.name, c.direction, c.expenseType),
@@ -192,10 +198,16 @@ async function syncShipmentCycles(current: ShipmentCycle[], next: ShipmentCycle[
 }
 
 /** A transfer is two rows sharing `transferId` — grouped so it becomes one API call, not two. */
-async function syncTransactions(
+/**
+ * Saves the difference between two transaction lists through `service` —
+ * Bhuiyan Industry's ledger by default; the Bhuiyan Traders page passes its
+ * own (/traders) service so both books share this one write path.
+ */
+export async function syncTransactions(
   current: Transaction[],
   next: Transaction[],
   categories: Category[],
+  service: LedgerApi = ledgerService,
 ): Promise<void> {
   const { created, removed } = diff(current, next)
 
@@ -213,7 +225,7 @@ async function syncTransactions(
     const out = legs.find((l) => l.direction === 'out')
     const inLeg = legs.find((l) => l.direction === 'in')
     if (out && inLeg) {
-      await ledgerService.transfer({
+      await service.transfer({
         date: out.date,
         fromAccountId: out.accountId,
         toAccountId: inLeg.accountId,
@@ -229,7 +241,7 @@ async function syncTransactions(
       categories.find((c) => c.name === t.category)
     if (!category) throw new Error(`Unknown category "${t.category}"`)
 
-    await ledgerService.createTransaction({
+    await service.createTransaction({
       date: t.date,
       details: t.details,
       accountId: t.accountId,
@@ -245,7 +257,7 @@ async function syncTransactions(
       if (handledTransferIds.has(t.transferId)) continue
       handledTransferIds.add(t.transferId)
     }
-    await ledgerService.removeTransaction(t.id)
+    await service.removeTransaction(t.id)
   }
 }
 

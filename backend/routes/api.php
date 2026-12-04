@@ -23,6 +23,7 @@ use App\Http\Controllers\Api\RoleController;
 use App\Http\Controllers\Api\SaleController;
 use App\Http\Controllers\Api\ShipmentController;
 use App\Http\Controllers\Api\ShipmentCycleController;
+use App\Http\Controllers\Api\TradersLedgerController;
 use App\Http\Controllers\Api\TransactionController;
 use App\Http\Controllers\Api\UnitOfMeasureController;
 use App\Http\Controllers\Api\UserController;
@@ -191,6 +192,31 @@ Route::middleware('auth:sanctum')->group(function () {
         ->middlewareFor('store', 'permission:'.P::LEDGER_CREATE)
         ->middlewareFor('update', 'permission:'.P::LEDGER_EDIT)
         ->middlewareFor('destroy', 'permission:'.P::LEDGER_DELETE);
+
+    // ------------------------------------------------- Bhuiyan Traders
+    // Bhuiyan Traders' own Cash & Bank Ledger. The same controllers and the
+    // same permissions as Bhuiyan Industry's ledger, but `company:traders`
+    // scopes every account and transaction query to Traders' books — an
+    // Industry id is a 404 here, and a Traders id is a 404 on the routes
+    // above. Customer payments, monthly closing and P&L stay Industry-only.
+    Route::middleware('company:traders')->prefix('traders')->name('traders.')->group(function () {
+        Route::get('ledger-data', [TradersLedgerController::class, 'index'])
+            ->middleware('permission:'.P::LEDGER_VIEW);
+
+        Route::apiResource('accounts', AccountController::class)->except('show')
+            ->middlewareFor('index', 'permission:'.P::SETTINGS_VIEW)
+            ->middlewareFor(['store', 'update', 'destroy'], 'permission:'.P::SETTINGS_EDIT);
+
+        Route::post('transactions/transfer', [TransactionController::class, 'transfer'])
+            ->middleware('permission:'.P::LEDGER_CREATE);
+        Route::post('transactions/{transaction}/restore', [TransactionController::class, 'restore'])
+            ->middleware('permission:'.P::LEDGER_EDIT);
+        Route::apiResource('transactions', TransactionController::class)->only(['index', 'store', 'update', 'destroy'])
+            ->middlewareFor('index', 'permission:'.P::LEDGER_VIEW)
+            ->middlewareFor('store', 'permission:'.P::LEDGER_CREATE)
+            ->middlewareFor('update', 'permission:'.P::LEDGER_EDIT)
+            ->middlewareFor('destroy', 'permission:'.P::LEDGER_DELETE);
+    });
 
     Route::apiResource('ledger-closings', LedgerClosingController::class)->only(['index', 'store', 'destroy'])
         ->middlewareFor('index', 'permission:'.P::CLOSING_VIEW)

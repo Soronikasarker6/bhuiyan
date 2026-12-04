@@ -31,7 +31,17 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => \Spatie\Permission\Middleware\RoleMiddleware::class,
             'permission' => \Spatie\Permission\Middleware\PermissionMiddleware::class,
             'role_or_permission' => \Spatie\Permission\Middleware\RoleOrPermissionMiddleware::class,
+            // `company:traders` — Bhuiyan Traders' separate books (routes/api.php).
+            'company' => \App\Http\Middleware\SetCompanyContext::class,
         ]);
+
+        // The company must be chosen before route-model binding resolves
+        // {transaction}/{account}: otherwise a Traders row would be looked up
+        // under the default (Industry) scope and 404, and vice versa.
+        $middleware->prependToPriorityList(
+            \Illuminate\Routing\Middleware\SubstituteBindings::class,
+            \App\Http\Middleware\SetCompanyContext::class,
+        );
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // Business-rule violations from the Service layer render as 422s with a
