@@ -221,10 +221,10 @@ Route::middleware(['auth:sanctum', 'company:industry'])->group(function () {
         Route::post('company-profile', [CompanyProfileController::class, 'update'])
             ->middleware('permission:'.P::TRADERS_SETTINGS_EDIT);
 
-        // Products: add, edit, activate/deactivate (no delete — history refers to them).
-        Route::apiResource('products', ProductController::class)->only(['index', 'store', 'update'])
+        // Products: add, edit, delete (refused while an invoice line uses it).
+        Route::apiResource('products', ProductController::class)->only(['index', 'store', 'update', 'destroy'])
             ->middlewareFor('index', 'permission:'.P::TRADERS_DASHBOARD_VIEW)
-            ->middlewareFor(['store', 'update'], 'permission:'.P::TRADERS_SETTINGS_EDIT);
+            ->middlewareFor(['store', 'update', 'destroy'], 'permission:'.P::TRADERS_SETTINGS_EDIT);
 
         Route::apiResource('categories', CategoryController::class)->except('show')
             ->middlewareFor('index', 'permission:'.P::TRADERS_DASHBOARD_VIEW)

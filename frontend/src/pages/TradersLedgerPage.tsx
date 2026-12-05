@@ -3,13 +3,11 @@ import { Section } from '@/components/PageHeader'
 import { EmptyState } from '@/components/EmptyState'
 import { Button } from '@/components/ui/button'
 import { CashBankLedger, type LedgerBranding } from '@/features/ledger/CashBankLedger'
-import { AccountsPanel } from '@/features/ledger/AccountsPanel'
 import { useTradersData, useTradersLedgerSource } from '@/features/traders/TradersData'
-import { usePermission } from '@/hooks/useAuth'
-import { PERMISSIONS } from '@/constants/permissions'
+import { Link } from 'react-router-dom'
 
 /**
- * /bhuiyan_trader/ledger — Bhuiyan Traders' own Cash & Bank Ledger: the same
+ * /bhuiyantraders/ledger — Bhuiyan Traders' own Cash & Bank Ledger: the same
  * ledger component as Bhuiyan Industry's, fed from Traders' books only. Export
  * "paid now" amounts and customer payments land here as Cash In, import
  * payments as Cash Out.
@@ -17,12 +15,14 @@ import { PERMISSIONS } from '@/constants/permissions'
 export default function TradersLedgerPage() {
   const { data, refresh } = useTradersData()
   const ledger = useTradersLedgerSource()
-  const canManageAccounts = usePermission(PERMISSIONS.TRADERS_SETTINGS_EDIT)
 
   const branding: LedgerBranding = {
     company: data.profile.name.toUpperCase(),
     csvPrefix: 'bhuiyan-traders-cash-bank-ledger',
     printBrand: { ...data.profile, tagline: data.profile.tagline || 'Cash & Bank Ledger' },
+    exportInRegister: true,
+    // Accounts are managed in Settings → Accounts (the only place, to avoid a duplicate panel here).
+    accountsAction: <Button asChild><Link to="/bhuiyantraders/settings">Add accounts in Settings</Link></Button>,
   }
 
   if (ledger.error && !ledger.loading) {
@@ -40,18 +40,6 @@ export default function TradersLedgerPage() {
   }
 
   return (
-    <CashBankLedger source={ledger} branding={branding}>
-      {canManageAccounts && !ledger.loading && (
-        <div className="mt-4">
-          <AccountsPanel
-            title="Bhuiyan Traders accounts"
-            description="Bhuiyan Traders' cash box and bank accounts. Every entry above is recorded against one of these."
-            accounts={ledger.accounts}
-            transactions={ledger.transactions}
-            onChange={ledger.updateAccounts}
-          />
-        </div>
-      )}
-    </CashBankLedger>
+    <CashBankLedger source={ledger} branding={branding} />
   )
 }

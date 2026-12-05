@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react'
-import { Package, Pencil, Plus, Save, X } from 'lucide-react'
+import { Package, Pencil, Plus, Save, Trash2, X } from 'lucide-react'
 import { Section } from '@/components/PageHeader'
 import { EmptyState } from '@/components/EmptyState'
 import { PageSkeleton } from '@/components/PageSkeleton'
 import { Field } from '@/components/Field'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge, Switch } from '@/components/ui/misc'
@@ -19,7 +20,7 @@ import { formatCurrency } from '@/utils/format'
 const blank: ProductInput = { name: '', code: '', unit: 'Ton', active: true, defaultPricePerTon: null, defaultPricePerFeet: null }
 
 /**
- * /bhuiyan_trader/products — Bhuiyan Traders' own product list (separate from
+ * /bhuiyantraders/products — Bhuiyan Traders' own product list (separate from
  * Industry's). Products are never deleted: invoices refer to them, so a
  * product that's no longer sold is deactivated — it disappears from new
  * export lines but keeps its history.
@@ -31,6 +32,7 @@ export default function TradersProductsPage() {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
+  const [removing, setRemoving] = useState<Product | null>(null)
 
   const usage = useMemo(() => {
     const count = new Map<string, number>()
@@ -40,13 +42,7 @@ export default function TradersProductsPage() {
 
   usePageHeader({
     title: 'Products',
-    description: 'Bhuiyan Traders’ products and their default rates. Deactivate a product to stop selling it; its history is kept.',
-    actions: canEdit && !form ? (
-      <Button size="sm" onClick={() => { setForm(blank); setEditingId(null); setErrors({}) }}>
-        <Plus />
-        Add product
-      </Button>
-    ) : undefined,
+    description: 'Products default rates.',
   })
 
   if (loading) return <PageSkeleton />
@@ -75,12 +71,6 @@ export default function TradersProductsPage() {
     setBusy(false)
     if (ok) setForm(null)
   }
-
-  const toggle = (p: Product) =>
-    save(
-      () => tradersService.updateProduct(p.id, { name: p.name, code: p.code, unit: p.unit, description: p.description, active: !p.active, defaultPricePerTon: p.defaultPricePerTon ?? null, defaultPricePerFeet: p.defaultPricePerFeet ?? null }),
-      p.active ? `${p.name} deactivated` : `${p.name} reactivated`,
-    )
 
   const price = (v: number | null | undefined) => (v == null ? '' : String(v))
   const num = (v: string) => (v === '' ? null : Number(v))
@@ -114,7 +104,12 @@ export default function TradersProductsPage() {
         </Section>
       )}
 
-      <Section title="Product list" description={`${data.products.filter((p) => p.active).length} active of ${data.products.length}`} noPadding>
+      <Section title="Product list" actions={canEdit && !form ? (
+        <Button size="sm" onClick={() => { setForm(blank); setEditingId(null); setErrors({}) }}>
+          <Plus />
+          Add product
+        </Button>
+      ) : undefined}description={`${data.products.filter((p) => p.active).length} active of ${data.products.length}`} noPadding>
         {data.products.length === 0 ? (
           <EmptyState icon={Package} size="sm" title="No products yet" description="Add the products Bhuiyan Traders sells." />
         ) : (
@@ -142,9 +137,19 @@ export default function TradersProductsPage() {
                   <TableCell numeric>
                     {canEdit && (
                       <div className="flex items-center justify-end gap-2">
-                        <Switch checked={p.active} onCheckedChange={() => toggle(p)} aria-label={p.active ? `Deactivate ${p.name}` : `Activate ${p.name}`} />
                         <Button size="icon-sm" variant="ghost" aria-label={`Edit ${p.name}`} onClick={() => startEdit(p)}>
                           <Pencil />
+                        </Button>
+                        <Button
+                          size="icon-sm"
+                          variant="ghost"
+                          className="text-destructive hover:bg-destructive/10 hover:text-destructive disabled:opacity-30"
+                          disabled={(usage.get(p.id) ?? 0) > 0}
+                          title={(usage.get(p.id) ?? 0) > 0 ? 'Used on invoices — deactivate it from Edit instead' : undefined}
+                          aria-label={`Delete ${p.name}`}
+                          onClick={() => setRemoving(p)}
+                        >
+                          <Trash2 />
                         </Button>
                       </div>
                     )}
@@ -155,6 +160,19 @@ export default function TradersProductsPage() {
           </Table>
         )}
       </Section>
+      <ConfirmDialog
+        open={removing !== null}
+        onOpenChange={(open) => !open && setRemoving(null)}
+        title={removing ? `Delete ${removing.name}?` : ''}
+        description="Only products not used on any invoice can be deleted."
+        confirmLabel="Delete product"
+        onConfirm={async () => {
+          if (removing) {
+            if (removing.id === editingId) setForm(null)
+            await save(() => tradersService.removeProduct(removing.id), `${removing.name} deleted`)
+          }
+        }}
+      />
     </div>
   )
 }

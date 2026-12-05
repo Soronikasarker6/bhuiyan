@@ -120,19 +120,19 @@ describe('shared sync helpers', () => {
 
 describe('navigation', () => {
   it("is not in Bhuiyan Industry's sidebar at all", () => {
-    expect(navigation.some((i) => i.path === '/bhuiyan_trader')).toBe(false)
-    expect(groupContaining('/bhuiyan_trader')).toBeNull()
+    expect(navigation.some((i) => i.path === '/bhuiyantraders')).toBe(false)
+    expect(groupContaining('/bhuiyantraders')).toBeNull()
     expect(navigationSegments.some((s) => s.type === 'group' && s.name === 'Bhuiyan Traders')).toBe(false)
   })
 
   it("has its own seven-section sidebar, used only in Traders' frame", () => {
     expect(SHELLS.traders.title).toBe('BHUIYAN TRADERS')
     expect(tradersNavigation.map((i) => i.label)).toEqual(['Dashboard', 'Import', 'Export', 'Customers', 'Products', 'Cash & Bank Ledger', 'Reports', 'Settings'])
-    expect(tradersNavigation.every((i) => i.path.startsWith('/bhuiyan_trader'))).toBe(true)
+    expect(tradersNavigation.every((i) => i.path.startsWith('/bhuiyantraders'))).toBe(true)
     // Every Traders page is gated by a Traders permission, never an Industry one.
     expect(tradersNavigation.every((i) => String(i.permission).startsWith('TRADERS_'))).toBe(true)
-    expect(activePath('/bhuiyan_trader/export', tradersNavigation)).toBe('/bhuiyan_trader/export')
-    expect(activePath('/bhuiyan_trader', tradersNavigation)).toBe('/bhuiyan_trader')
+    expect(activePath('/bhuiyantraders/export', tradersNavigation)).toBe('/bhuiyantraders/export')
+    expect(activePath('/bhuiyantraders', tradersNavigation)).toBe('/bhuiyantraders')
     // Industry's frame is unchanged.
     expect(SHELLS.industry.segments).toBe(navigationSegments)
   })

@@ -18,7 +18,7 @@ import { tradersService } from '@/services/api/tradersService'
 import type { Category, Direction, TradersSettings, TraderUnit } from '@/types'
 
 /**
- * /bhuiyan_trader/settings — Bhuiyan Traders' own configuration. Everything
+ * /bhuiyantraders/settings — Bhuiyan Traders' own configuration. Everything
  * here is saved in Traders' books (/traders endpoints); nothing changes
  * Bhuiyan Industry's settings, and Industry's Settings never change these.
  * Viewing needs TRADERS_SETTINGS_VIEW; changing needs TRADERS_SETTINGS_EDIT.
@@ -30,7 +30,7 @@ export default function TradersSettingsPage() {
 
   usePageHeader({
     title: 'Settings',
-    description: 'Bhuiyan Traders’ company details, units and pricing, accounts and categories.',
+    description: 'Company details, units and pricing, accounts and categories.',
   })
 
   if (loading) return <PageSkeleton />
@@ -257,7 +257,7 @@ function CategoriesPanel({ canEdit }: { canEdit: boolean }) {
                   <span className="flex items-center gap-2">
                     {inUse(c) > 0 && <Badge variant="outline" className="font-normal">{inUse(c)} entries</Badge>}
                     {canEdit && (
-                      <Button size="icon-sm" variant="ghost" className="hover:text-destructive" aria-label={`Retire ${c.name}`} onClick={() => setRetiring(c)}>
+                      <Button size="icon-sm" variant="ghost" className="text-destructive hover:bg-destructive/10 hover:text-destructive" aria-label={`Retire ${c.name}`} onClick={() => setRetiring(c)}>
                         <Trash2 />
                       </Button>
                     )}

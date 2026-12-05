@@ -115,7 +115,7 @@ export function Header({ onOpenNav }: { onOpenNav: () => void }) {
     // Frosted rather than solid (`stone-topbar`), so the limestone field runs
     // underneath the bar instead of being cut off by it.
     <header className="stone-topbar no-print sticky top-0 z-20">
-      <div className="flex h-14 items-center gap-3 px-4 sm:px-6">
+      <div className="relative flex h-14 items-center gap-3 px-4 sm:px-6">
         <Button
           variant="ghost"
           size="icon"
@@ -139,6 +139,17 @@ export function Header({ onOpenNav }: { onOpenNav: () => void }) {
 
         {/* With no title published yet (a page still loading its own header content), holds the rest of the bar against the right edge the same as before. */}
         {!title && <div className="flex-1" />}
+
+        {/* Bhuiyan Traders' name, large, so it's clear at a glance which business is open. */}
+        {shell.id === 'traders' && (
+          <p
+            className="pointer-events-none absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 select-none whitespace-nowrap text-2xl font-bold uppercase leading-none tracking-wide text-primary-700 lg:block xl:text-3xl"
+            style={{ fontFamily: 'Georgia, "Times New Roman", serif' }}
+            aria-hidden
+          >
+            Bhuiyan Traders
+          </p>
+        )}
 
         {actions && <div className="hidden shrink-0 items-center gap-2 sm:flex">{actions}</div>}
 
@@ -186,7 +197,7 @@ export function Header({ onOpenNav }: { onOpenNav: () => void }) {
               <DropdownMenu.Separator className="my-1 h-px bg-border" />
               <DropdownMenu.Item asChild>
                 <Link
-                  to={shell.id === 'traders' ? '/bhuiyan_trader/settings' : '/settings'}
+                  to={shell.id === 'traders' ? '/bhuiyantraders/settings' : '/settings'}
                   className="flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-[0.8125rem] outline-none focus:bg-accent"
                 >
                   <CircleUser className="h-3.5 w-3.5" aria-hidden />
