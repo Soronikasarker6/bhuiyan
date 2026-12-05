@@ -24,7 +24,7 @@ import { formatCurrency, formatDate, todayISO } from '@/utils/format'
 import { importReport, importTotals, inRange, qty } from '@/utils/tradersReports'
 import { UNIT_LABEL } from '@/utils/tonFeet'
 
-/** /bhuiyan_trader/import — Bhuiyan Traders' boat loads. */
+/** /bhuiyantraders/import — Bhuiyan Traders' boat loads. */
 export default function TradersImportPage() {
   const { data, loading, save } = useTradersData()
   const { print } = usePrint()
@@ -55,14 +55,7 @@ export default function TradersImportPage() {
 
   usePageHeader({
     title: 'Import',
-    description: 'Boat loads, billed in TON or Feet. The other unit is shown as an estimate unless measured.',
-    actions: (
-      <ExportMenu
-        disabled={filtered.length === 0}
-        onPdf={() => print(report())}
-        onCsv={() => downloadTextFile(`bhuiyan-traders-imports-${todayISO()}.csv`, printPayloadToCsv(report()), 'text/csv;charset=utf-8;')}
-      />
-    ),
+    description: 'Boat loads, billed in TON or Feet.',
   })
 
   if (loading) return <PageSkeleton />
@@ -93,7 +86,12 @@ export default function TradersImportPage() {
         />
       )}
 
-      <Section title="Import history" description={`${filtered.length} of ${data.imports.length} imports`} noPadding>
+      <Section title="Import history" actions={<ExportMenu
+          variant="default"
+          disabled={filtered.length === 0}
+          onPdf={() => print(report())}
+          onCsv={() => downloadTextFile(`bhuiyan-traders-imports-${todayISO()}.csv`, printPayloadToCsv(report()), 'text/csv;charset=utf-8;')}
+        />} description={`${filtered.length} of ${data.imports.length} imports`} noPadding>
         <div className="flex flex-col gap-2 border-b border-border bg-secondary/30 p-3 sm:flex-row">
           <div className="relative sm:w-64">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
@@ -151,7 +149,7 @@ export default function TradersImportPage() {
                         </Button>
                       )}
                       {canDelete && (
-                        <Button size="icon-sm" variant="ghost" className="hover:text-destructive" aria-label={`Cancel import ${i.boatName}`} onClick={() => setCancelling(i)}>
+                        <Button size="icon-sm" variant="ghost" className="text-destructive hover:bg-destructive/10 hover:text-destructive" aria-label={`Cancel import ${i.boatName}`} onClick={() => setCancelling(i)}>
                           <Trash2 />
                         </Button>
                       )}

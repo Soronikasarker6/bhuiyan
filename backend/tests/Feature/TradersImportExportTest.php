@@ -93,6 +93,18 @@ class TradersImportExportTest extends TestCase
 
     // ------------------------------------------------------------------ Import
 
+    public function test_traders_product_can_be_deleted_only_when_unused(): void
+    {
+        $this->export()->assertCreated();
+        $this->deleteJson("/api/traders/products/{$this->p34->id}")->assertStatus(422);
+        $this->assertTrue($this->traders(fn () => Product::whereKey($this->p34->id)->exists()));
+
+        $unused = $this->traders(fn () => Product::where('code', 'TR-12')->firstOrFail());
+        $this->deleteJson("/api/products/{$unused->id}")->assertNotFound();
+        $this->deleteJson("/api/traders/products/{$unused->id}")->assertNoContent();
+        $this->assertFalse($this->traders(fn () => Product::whereKey($unused->id)->exists()));
+    }
+
     public function test_import_total_uses_only_the_billed_unit_and_estimates_the_other(): void
     {
         $res = $this->import()->assertCreated();

@@ -72,6 +72,8 @@ export interface LedgerBranding {
   accountsAction?: ReactNode
   /** Letterhead override for printed copies (see PrintPayload.brand). */
   printBrand?: PrintPayload['brand']
+  /** Put the Export button (primary style) in the Register header instead of the page header. Industry leaves it off. */
+  exportInRegister?: boolean
 }
 
 /**
@@ -398,9 +400,9 @@ export function CashBankLedger({
   usePageHeader({
     title: branding.company ? `${branding.company} — Cash & Bank Ledger` : 'Cash & Bank Ledger',
     description: data.accounts.length > 0
-      ? 'Every receipt, payment and transfer. Balances are calculated from the entries — never stored separately.'
+      ? 'Receipt, payment and transfer.'
       : undefined,
-    actions: data.accounts.length > 0 && (
+    actions: data.accounts.length > 0 && !branding.exportInRegister && (
       <ExportMenu onCsv={exportRegisterCsv} onPdf={printRegister} disabled={data.transactions.length === 0} />
     ),
   })
@@ -501,6 +503,7 @@ export function CashBankLedger({
         onEditPayment={openPaymentEditor}
         filters={filters}
         onFiltersChange={setFilters}
+        toolbar={branding.exportInRegister ? <ExportMenu variant="default" onCsv={exportRegisterCsv} onPdf={printRegister} disabled={data.transactions.length === 0} /> : undefined}
         className="mt-4"
       />
 

@@ -56,7 +56,7 @@ const TradersSettingsPage = lazy(() => import('@/pages/traders/TradersSettingsPa
 
 const PUBLIC_TITLE = 'Bhuiyan Industry — Limestone Manufacturer in Demra, Dhaka'
 const APP_TITLE = 'BHUIYAN INDUSTRY — Accounts & Production'
-const TRADERS_TITLE = 'BHUIYAN TRADERS — Import, Export & Accounts'
+const TRADERS_TITLE = 'Import, Export & Accounts'
 
 /**
  * index.html is written for the public homepage (title, description,
@@ -70,7 +70,7 @@ function SeoForRoute() {
   const isPublic = !__OFFLINE__ && pathname === '/'
 
   useEffect(() => {
-    document.title = isPublic ? PUBLIC_TITLE : pathname.startsWith('/bhuiyan_trader') ? TRADERS_TITLE : APP_TITLE
+    document.title = isPublic ? PUBLIC_TITLE : pathname.startsWith('/bhuiyantraders') ? TRADERS_TITLE : APP_TITLE
 
     let robots = document.querySelector<HTMLMetaElement>('meta[name="robots"]')
     if (isPublic) {
@@ -178,14 +178,14 @@ export function AppRouter() {
               </TradersDataProvider>
             }
           >
-            <Route path="/bhuiyan_trader" element={<Page permission={PERMISSIONS.TRADERS_DASHBOARD_VIEW}><TradersDashboardPage /></Page>} />
-            <Route path="/bhuiyan_trader/import" element={<Page permission={PERMISSIONS.TRADERS_IMPORT_VIEW}><TradersImportPage /></Page>} />
-            <Route path="/bhuiyan_trader/export" element={<Page permission={PERMISSIONS.TRADERS_EXPORT_VIEW}><TradersExportPage /></Page>} />
-            <Route path="/bhuiyan_trader/customers" element={<Page permission={PERMISSIONS.TRADERS_EXPORT_VIEW}><TradersCustomersPage /></Page>} />
-            <Route path="/bhuiyan_trader/products" element={<Page permission={PERMISSIONS.TRADERS_DASHBOARD_VIEW}><TradersProductsPage /></Page>} />
-            <Route path="/bhuiyan_trader/ledger" element={<Page permission={PERMISSIONS.TRADERS_LEDGER_VIEW}><TradersLedgerPage /></Page>} />
-            <Route path="/bhuiyan_trader/reports" element={<Page permission={PERMISSIONS.TRADERS_REPORTS_VIEW}><TradersReportsPage /></Page>} />
-            <Route path="/bhuiyan_trader/settings" element={<Page permission={PERMISSIONS.TRADERS_SETTINGS_VIEW}><TradersSettingsPage /></Page>} />
+            <Route path="/bhuiyantraders" element={<Page permission={PERMISSIONS.TRADERS_DASHBOARD_VIEW}><TradersDashboardPage /></Page>} />
+            <Route path="/bhuiyantraders/import" element={<Page permission={PERMISSIONS.TRADERS_IMPORT_VIEW}><TradersImportPage /></Page>} />
+            <Route path="/bhuiyantraders/export" element={<Page permission={PERMISSIONS.TRADERS_EXPORT_VIEW}><TradersExportPage /></Page>} />
+            <Route path="/bhuiyantraders/customers" element={<Page permission={PERMISSIONS.TRADERS_EXPORT_VIEW}><TradersCustomersPage /></Page>} />
+            <Route path="/bhuiyantraders/products" element={<Page permission={PERMISSIONS.TRADERS_DASHBOARD_VIEW}><TradersProductsPage /></Page>} />
+            <Route path="/bhuiyantraders/ledger" element={<Page permission={PERMISSIONS.TRADERS_LEDGER_VIEW}><TradersLedgerPage /></Page>} />
+            <Route path="/bhuiyantraders/reports" element={<Page permission={PERMISSIONS.TRADERS_REPORTS_VIEW}><TradersReportsPage /></Page>} />
+            <Route path="/bhuiyantraders/settings" element={<Page permission={PERMISSIONS.TRADERS_SETTINGS_VIEW}><TradersSettingsPage /></Page>} />
           </Route>
         </Route>
       </Routes>

@@ -17,7 +17,7 @@ import { formatCurrency } from '@/utils/format'
 import { customerDues } from '@/utils/tradersReports'
 
 /**
- * /bhuiyan_trader/customers — Bhuiyan Traders' own customers (separate from
+ * /bhuiyantraders/customers — Bhuiyan Traders' own customers (separate from
  * Industry's), managed here and picked from a dropdown on the Export form.
  * Adding needs TRADERS_EXPORT_CREATE; editing/removing TRADERS_SETTINGS_EDIT.
  */
@@ -38,12 +38,6 @@ export default function TradersCustomersPage() {
   usePageHeader({
     title: 'Customers',
     description: 'Bhuiyan Traders’ customers and what each one owes',
-    actions: canAdd && !form ? (
-      <Button size="sm" onClick={() => { setEditing(null); setOpening(''); setNameError(''); setForm(blank) }}>
-        <Plus />
-        Add customer
-      </Button>
-    ) : undefined,
   })
 
   if (loading) return <PageSkeleton />
@@ -103,7 +97,12 @@ export default function TradersCustomersPage() {
         </Section>
       )}
 
-    <Section title="Customers" icon={Users} noPadding>
+    <Section title="Customers" icon={Users} noPadding actions={canAdd && !form ? (
+        <Button size="sm" onClick={() => { setEditing(null); setOpening(''); setNameError(''); setForm(blank) }}>
+          <Plus />
+          Add customer
+        </Button>
+      ) : undefined}>
       <Table>
         <TableHeader>
           <TableRow>
@@ -130,7 +129,7 @@ export default function TradersCustomersPage() {
                     <Button size="icon-sm" variant="ghost" aria-label={`Edit ${c.name}`} onClick={() => { setEditing(c); setNameError(''); setForm({ name: c.name, phone: c.phone ?? '', company: c.company ?? '', address: c.address ?? '' }) }}>
                       <Pencil />
                     </Button>
-                    <Button size="icon-sm" variant="ghost" className="hover:text-destructive disabled:opacity-30" disabled={invoices(c.id) > 0} aria-label={`Remove ${c.name}`} onClick={() => setRemoving(c)}>
+                    <Button size="icon-sm" variant="ghost" className="text-destructive hover:bg-destructive/10 hover:text-destructive disabled:opacity-30" disabled={invoices(c.id) > 0} aria-label={`Remove ${c.name}`} onClick={() => setRemoving(c)}>
                       <Trash2 />
                     </Button>
                   </div>

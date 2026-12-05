@@ -154,6 +154,7 @@ export const tradersService = {
 
   createProduct: (p: ProductInput) => http.post('/traders/products', productBody(p)),
   updateProduct: (id: ID, p: ProductInput) => http.put(`/traders/products/${id}`, productBody(p)),
+  removeProduct: (id: ID) => http.delete(`/traders/products/${id}`),
 
   async createCustomer(c: CustomerInput): Promise<Customer> {
     return mapEntity<Customer>(await http.post('/traders/customers', c))

@@ -24,7 +24,7 @@ interface ReportCard {
 }
 
 /**
- * /bhuiyan_trader/reports — Bhuiyan Traders' reports, built only from
+ * /bhuiyantraders/reports — Bhuiyan Traders' reports, built only from
  * Traders' records, for the chosen date range, as PDF or CSV. There is no
  * stock report: Traders does not track stock.
  */
@@ -84,7 +84,7 @@ export default function TradersReportsPage() {
     },
   ]
 
-  usePageHeader({ title: 'Reports', description: 'Bhuiyan Traders’ reports for the chosen period — PDF or CSV.' })
+  usePageHeader({ title: 'Reports', description: 'Reports for the chosen period — PDF or CSV.' })
 
   if (loading) return <PageSkeleton />
 
@@ -98,9 +98,9 @@ export default function TradersReportsPage() {
             <DateRangePicker from={from} to={to} onChange={(f, t) => { setFrom(f); setTo(t) }} aria-label="Report period" />
           </div>
           <div className="flex flex-wrap gap-1.5">
-            <Button size="sm" variant="outline" onClick={() => { setFrom(firstDayOfMonth(now.getFullYear(), now.getMonth())); setTo(todayISO()) }}>This month</Button>
-            <Button size="sm" variant="outline" onClick={() => { setFrom(`${now.getFullYear()}-01-01`); setTo(todayISO()) }}>This year</Button>
-            <Button size="sm" variant="ghost" onClick={() => { setFrom(''); setTo('') }}>All time</Button>
+            <Button size="sm" variant="secondary" className="border border-primary-700" onClick={() => { setFrom(firstDayOfMonth(now.getFullYear(), now.getMonth())); setTo(todayISO()) }}>This month</Button>
+            <Button size="sm" variant="secondary" className="border border-primary-700" onClick={() => { setFrom(`${now.getFullYear()}-01-01`); setTo(todayISO()) }}>This year</Button>
+            <Button size="sm" variant="secondary" className="border border-primary-700" onClick={() => { setFrom(''); setTo('') }}>All time</Button>
           </div>
         </div>
       </Section>
@@ -120,6 +120,7 @@ export default function TradersReportsPage() {
             <div className="mt-auto flex items-center justify-between gap-2 border-t border-border pt-3">
               <Badge variant={r.count > 0 ? 'outline' : 'destructive'}>{r.count > 0 ? `${r.count} rows` : 'No data'}</Badge>
               <ExportMenu
+                className="border border-primary-700"
                 disabled={r.count === 0}
                 onPdf={() => print(r.build())}
                 onCsv={() => downloadTextFile(`bhuiyan-traders-${slug(r.name)}-${todayISO()}.csv`, printPayloadToCsv(r.build()), 'text/csv;charset=utf-8;')}

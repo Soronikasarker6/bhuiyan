@@ -30,7 +30,7 @@ import { UNIT_LABEL } from '@/utils/tonFeet'
 
 const ALL = '__all__'
 
-/** /bhuiyan_trader/export — Bhuiyan Traders' sales invoices and customer dues. */
+/** /bhuiyantraders/export — Bhuiyan Traders' sales invoices and customer dues. */
 export default function TradersExportPage() {
   const { data, loading, save } = useTradersData()
   const { print } = usePrint()
@@ -83,14 +83,7 @@ export default function TradersExportPage() {
 
   usePageHeader({
     title: 'Export',
-    description: 'Sales invoices billed per line in TON or Feet. Each invoice adds to the customer’s due.',
-    actions: (
-      <ExportMenu
-        disabled={filtered.length === 0}
-        onPdf={() => print(report())}
-        onCsv={() => downloadTextFile(`bhuiyan-traders-exports-${todayISO()}.csv`, printPayloadToCsv(report()), 'text/csv;charset=utf-8;')}
-      />
-    ),
+    description: 'Invoices billed per line in TON or Feet.',
   })
 
   if (loading) return <PageSkeleton />
@@ -126,7 +119,12 @@ export default function TradersExportPage() {
         />
       )}
 
-      <Section title="Invoices" description={`${filtered.length} of ${data.exports.length} invoices${filtersActive ? ' · filtered' : ''}`} noPadding>
+      <Section title="Invoices" actions={<ExportMenu
+          variant="default"
+          disabled={filtered.length === 0}
+          onPdf={() => print(report())}
+          onCsv={() => downloadTextFile(`bhuiyan-traders-exports-${todayISO()}.csv`, printPayloadToCsv(report()), 'text/csv;charset=utf-8;')}
+        />} description={`${filtered.length} of ${data.exports.length} invoices${filtersActive ? ' · filtered' : ''}`} noPadding>
         <div className="grid gap-2 border-b border-border bg-secondary/30 p-3 sm:grid-cols-2 xl:grid-cols-[minmax(16rem,1.2fr)_1fr_1fr_auto] [&>*]:min-w-0">
           <DateRangePicker from={from} to={to} onChange={(f, t) => { setFrom(f); setTo(t) }} aria-label="Date range" />
           <Select value={customerFilter} onValueChange={setCustomerFilter}>
@@ -192,7 +190,7 @@ export default function TradersExportPage() {
                             </Button>
                           )}
                           {canDelete && (
-                            <Button size="icon-sm" variant="ghost" className="hover:text-destructive" aria-label={`Cancel invoice ${e.invoiceNo}`} onClick={() => setCancelling(e)}>
+                            <Button size="icon-sm" variant="ghost" className="text-destructive hover:bg-destructive/10 hover:text-destructive" aria-label={`Cancel invoice ${e.invoiceNo}`} onClick={() => setCancelling(e)}>
                               <Trash2 />
                             </Button>
                           )}

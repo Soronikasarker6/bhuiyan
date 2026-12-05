@@ -14,7 +14,7 @@ import { accountBalances, totalBalances } from '@/utils/ledger'
 import { customerDues, exportTotals, importTotals, qty } from '@/utils/tradersReports'
 
 /**
- * /bhuiyan_trader — Bhuiyan Traders at a glance. Every figure comes from
+ * /bhuiyantraders — Bhuiyan Traders at a glance. Every figure comes from
  * Traders' own records (the /traders bootstrap); nothing of Bhuiyan
  * Industry's is loaded here. No stock figure: Traders does not track stock.
  */
@@ -33,8 +33,8 @@ export default function TradersDashboardPage() {
   const accountName = (id: string) => data.accounts.find((a) => a.id === id)?.name ?? '—'
 
   usePageHeader({
-    title: `${data.profile.name} — Dashboard`,
-    description: 'Imports, sales, dues and balances — Bhuiyan Traders’ records only.',
+    title: `Dashboard`,
+    description: 'Imports, sales, dues and balances.',
   })
 
   if (loading) return <PageSkeleton />
@@ -55,7 +55,7 @@ export default function TradersDashboardPage() {
       </StatGrid>
 
       <div className="grid gap-4 xl:grid-cols-2">
-        <Section title="Recent imports" actions={<Button asChild size="sm" variant="ghost"><Link to="/bhuiyan_trader/import">All imports</Link></Button>} noPadding>
+        <Section title="Recent imports" actions={<Button asChild size="sm" variant="secondary" className="border border-primary-700"><Link to="/bhuiyantraders/import">All imports</Link></Button>} noPadding>
           {data.imports.length === 0 ? (
             <p className="p-4 text-[0.8125rem] text-muted-foreground">No imports yet.</p>
           ) : (
@@ -75,7 +75,7 @@ export default function TradersDashboardPage() {
           )}
         </Section>
 
-        <Section title="Recent exports" actions={<Button asChild size="sm" variant="ghost"><Link to="/bhuiyan_trader/export">All invoices</Link></Button>} noPadding>
+        <Section title="Recent exports" actions={<Button asChild size="sm" variant="secondary" className="border border-primary-700"><Link to="/bhuiyantraders/export">All invoices</Link></Button>} noPadding>
           {data.exports.length === 0 ? (
             <p className="p-4 text-[0.8125rem] text-muted-foreground">No exports yet.</p>
           ) : (
@@ -96,7 +96,7 @@ export default function TradersDashboardPage() {
         </Section>
       </div>
 
-      <Section title="Recent cash & bank entries" actions={<Button asChild size="sm" variant="ghost"><Link to="/bhuiyan_trader/ledger">Open ledger</Link></Button>} noPadding>
+      <Section title="Recent cash & bank entries" actions={<Button asChild size="sm" variant="secondary" className="border border-primary-700"><Link to="/bhuiyantraders/ledger">Open ledger</Link></Button>} noPadding>
         {data.transactions.length === 0 ? (
           <p className="p-4 text-[0.8125rem] text-muted-foreground">No entries yet.</p>
         ) : (

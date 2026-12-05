@@ -15,6 +15,8 @@ export function ExportMenu({
   disabled = false,
   iconOnly = false,
   label = 'Export',
+  variant = 'outline',
+  className,
 }: {
   onCsv: () => void
   onPdf: () => void
@@ -23,6 +25,10 @@ export function ExportMenu({
   iconOnly?: boolean
   /** Accessible name for the icon-only trigger. */
   label?: string
+  /** Style of the labelled button (default outline, as everywhere in Industry). */
+  variant?: 'outline' | 'default'
+  /** Extra classes for the labelled button. */
+  className?: string
 }) {
   return (
     <DropdownMenu.Root>
@@ -32,7 +38,7 @@ export function ExportMenu({
             <Download />
           </Button>
         ) : (
-          <Button variant="outline" size="sm" disabled={disabled}>
+          <Button variant={variant} size="sm" disabled={disabled} className={className}>
             <Download />
             {label}
           </Button>

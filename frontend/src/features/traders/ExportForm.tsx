@@ -165,6 +165,8 @@ export function ExportForm({
                 <SelectValue placeholder="Choose a customer" />
               </SelectTrigger>
               <SelectContent>
+                {/* Empty first option: the field starts blank instead of showing the first customer. */}
+                <SelectItem value="">Choose a customer</SelectItem>
                 {customers.filter((c) => c.active !== false || c.id === customerId).map((c) => (
                   <SelectItem key={c.id} value={c.id}>
                     {c.name}
@@ -175,14 +177,20 @@ export function ExportForm({
             </Select>
             {customers.length === 0 && (
               <p className="mt-1 text-2xs text-muted-foreground">
-                No customers yet — add them on the <Link to="/bhuiyan_trader/customers" className="text-primary underline">Customers</Link> page.
+                No customers yet — add them on the <Link to="/bhuiyantraders/customers" className="text-primary underline">Customers</Link> page.
               </p>
             )}
           </Field>
         </div>
 
         <div className="space-y-2">
-          <p className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">Items</p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">Items</p>
+            <Button type="button" variant="secondary" size="sm" className="border border-primary-700" onClick={() => setLines((all) => [...all, newLine(defaultUnit)])}>
+              <Plus />
+              Add item
+            </Button>
+          </div>
           {lines.map((line, i) => {
             const product = products.find((p) => p.id === line.productId)
             return (
@@ -203,6 +211,7 @@ export function ExportForm({
                         <SelectValue placeholder="Choose a product" />
                       </SelectTrigger>
                       <SelectContent>
+                        <SelectItem value="">Choose a product</SelectItem>
                         {productOptions.map((p) => (
                           <SelectItem key={p.id} value={p.id}>
                             {p.name}
@@ -229,7 +238,7 @@ export function ExportForm({
                       {formatCurrency(lineTotal(line))}
                     </p>
                     {lines.length > 1 && (
-                      <Button type="button" size="icon-sm" variant="ghost" className="hover:text-destructive" aria-label="Remove this item" onClick={() => setLines((all) => all.filter((l) => l.key !== line.key))}>
+                      <Button type="button" size="icon-sm" variant="ghost" className="text-destructive hover:bg-destructive/10 hover:text-destructive" aria-label="Remove this item" onClick={() => setLines((all) => all.filter((l) => l.key !== line.key))}>
                         <Trash2 />
                       </Button>
                     )}
@@ -254,10 +263,6 @@ export function ExportForm({
               </div>
             )
           })}
-          <Button type="button" variant="ghost" size="sm" onClick={() => setLines((all) => [...all, newLine(defaultUnit)])}>
-            <Plus />
-            Add item
-          </Button>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">

@@ -105,3 +105,9 @@ html[data-company='traders'] .stone-nav-active {
 html[data-company='traders'] .stone-motto::after {
   background: hsl(356 70% 55% / 0.6);
 }
+
+/* Bhuiyan Traders: every delete (bin) button is red, including the shared
+   ledger/accounts screens. Scoped to Traders, so Industry is unchanged. */
+html[data-company="traders"] svg[class*="lucide-trash"] {
+  color: hsl(var(--destructive));
+}
