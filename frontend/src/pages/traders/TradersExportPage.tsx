@@ -56,7 +56,7 @@ export default function TradersExportPage() {
 
   const customerName = (id: string) => data.customers.find((c) => c.id === id)?.name ?? '—'
   const productName = (id: string) => data.products.find((p) => p.id === id)?.name ?? '—'
-  const brand = { name: data.profile.name, tagline: data.profile.tagline }
+  const brand = data.profile
 
   const filtered = useMemo(
     () =>

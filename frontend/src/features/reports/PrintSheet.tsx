@@ -50,7 +50,7 @@ export interface PrintPayload {
    * the Company Profile letterhead (which is Bhuiyan Industry's), and leaves
    * out Industry's seal, watermark and contact details. Absent = unchanged.
    */
-  brand?: { name: string; tagline?: string }
+  brand?: { name: string; tagline?: string } & Partial<Omit<CompanyProfile, 'name' | 'tagline'>>
 }
 
 interface PrintValue {
@@ -315,10 +315,15 @@ function ContactRow({ icon, children }: { icon: keyof typeof CONTACT_ICONS; chil
 function SheetTop({ payload, profile }: { payload: PrintPayload; profile: CompanyProfile }) {
   // Another business's document (Bhuiyan Traders) prints its own name only —
   // never Bhuiyan Industry's seal, owner line or contact details.
+  // A branded document (Bhuiyan Traders) uses the same letterhead layout,
+  // filled from that business's own profile; its logo replaces Industry's seal.
   const branded = Boolean(payload.brand)
-  const letterName = payload.brand?.name ?? profile.name
-  const letterTagline = payload.brand ? payload.brand.tagline : profile.tagline
-
+  const p: CompanyProfile = payload.brand
+    ? { ownerName: '', designation: '', phone: '', email: '', address: '', website: '', logoUrl: null, ...payload.brand, tagline: payload.brand.tagline ?? '' }
+    : profile
+  const letterName = p.name
+  const letterTagline = p.tagline
+  const mark = branded ? p.logoUrl : companySeal
   return (
     <>
       {/*
@@ -343,10 +348,10 @@ function SheetTop({ payload, profile }: { payload: PrintPayload; profile: Compan
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             {/* The company seal — the same mark printed faintly behind every page. */}
-            {!branded && (
+            {mark && (
               <>
                 <img
-                  src={companySeal}
+                  src={mark}
                   alt=""
                   style={{ height: 66, width: 66, objectFit: 'contain', borderRadius: '50%', flexShrink: 0 }}
                 />
@@ -372,20 +377,20 @@ function SheetTop({ payload, profile }: { payload: PrintPayload; profile: Compan
                   {letterTagline}
                 </p>
               )}
-              {!branded && profile.ownerName && (
+              {p.ownerName && (
                 <ContactRow icon="person">
-                  {profile.designation && `${profile.designation}: `}
-                  <strong style={{ fontWeight: 700, color: '#1f3a5f' }}>{profile.ownerName}</strong>
+                  {p.designation && `${p.designation}: `}
+                  <strong style={{ fontWeight: 700, color: '#1f3a5f' }}>{p.ownerName}</strong>
                 </ContactRow>
               )}
-              {!branded && (() => {
+              {(() => {
                 // Phone, address, email and website share one line to keep the header short.
                 const items = (
                   [
-                    ['phone', profile.phone],
-                    ['pin', profile.address],
-                    ['mail', profile.email],
-                    ['mail', profile.website],
+                    ['phone', p.phone],
+                    ['pin', p.address],
+                    ['mail', p.email],
+                    ['mail', p.website],
                   ] as const
                 ).filter(([, v]) => v.trim())
                 if (items.length === 0) return null

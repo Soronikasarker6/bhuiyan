@@ -22,7 +22,7 @@ export default function TradersLedgerPage() {
   const branding: LedgerBranding = {
     company: data.profile.name.toUpperCase(),
     csvPrefix: 'bhuiyan-traders-cash-bank-ledger',
-    printBrand: { name: data.profile.name, tagline: data.profile.tagline || 'Cash & Bank Ledger' },
+    printBrand: { ...data.profile, tagline: data.profile.tagline || 'Cash & Bank Ledger' },
   }
 
   if (ledger.error && !ledger.loading) {

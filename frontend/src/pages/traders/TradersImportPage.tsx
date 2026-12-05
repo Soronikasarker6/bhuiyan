@@ -49,7 +49,7 @@ export default function TradersImportPage() {
   const report = () =>
     importReport(filtered, {
       rangeLabel: search ? `${rangeLabel} · boat “${search}”` : rangeLabel,
-      brand: { name: data.profile.name, tagline: data.profile.tagline },
+      brand: data.profile,
       footnote: data.settings.pdfFooterNote,
     })
 
