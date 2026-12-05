@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Plus, Receipt, Save, Trash2, UserPlus, X } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { Plus, Receipt, Save, Trash2, X } from 'lucide-react'
 import { Section } from '@/components/PageHeader'
 import { Field } from '@/components/Field'
 import { Button } from '@/components/ui/button'
 import { Input, Textarea } from '@/components/ui/input'
 import { DatePicker } from '@/components/ui/date-picker'
-import { ComboBox } from '@/components/ui/combobox'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import type { Account, Customer, Product, TraderExport, TraderUnit } from '@/types'
 import type { ExportInput } from '@/services/api/tradersService'
@@ -47,7 +47,6 @@ export function ExportForm({
   accounts,
   feetPerTon,
   defaultUnit,
-  onCreateCustomer,
   onSubmit,
   onCancelEdit,
 }: {
@@ -58,7 +57,6 @@ export function ExportForm({
   accounts: Account[]
   feetPerTon: number
   defaultUnit: TraderUnit
-  onCreateCustomer: (name: string, phone: string) => Promise<Customer | null>
   onSubmit: (input: ExportInput) => Promise<boolean>
   onCancelEdit: () => void
 }) {
@@ -71,8 +69,6 @@ export function ExportForm({
   const [reason, setReason] = useState('')
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
-  const [newCustomer, setNewCustomer] = useState<{ name: string; phone: string } | null>(null)
-  const [savingCustomer, setSavingCustomer] = useState(false)
 
   // Inactive products stay selectable only on an invoice that already uses them.
   const productOptions = useMemo(() => {
@@ -144,17 +140,6 @@ export function ExportForm({
     if (ok && !editing) reset()
   }
 
-  const addCustomer = async () => {
-    if (!newCustomer?.name.trim()) return
-    setSavingCustomer(true)
-    const created = await onCreateCustomer(newCustomer.name.trim(), newCustomer.phone.trim())
-    setSavingCustomer(false)
-    if (created) {
-      setCustomerId(created.id)
-      setNewCustomer(null)
-    }
-  }
-
   return (
     <Section
       title={editing ? `Correct invoice ${editing.invoiceNo}` : `New export — ${invoiceNo}`}
@@ -175,38 +160,26 @@ export function ExportForm({
             <DatePicker id="exp-date" value={date} max={todayISO()} onChange={setDate} />
           </Field>
           <Field label="Customer" htmlFor="exp-customer" error={errors.customer}>
-            <div className="flex gap-1.5">
-              <ComboBox
-                id="exp-customer"
-                value={customerId}
-                options={customers.filter((c) => c.active !== false || c.id === customerId).map((c) => ({ value: c.id, label: c.name, description: c.phone }))}
-                onChange={setCustomerId}
-                placeholder="Search or choose a customer"
-                className="flex-1"
-              />
-              <Button type="button" variant="outline" size="sm" onClick={() => setNewCustomer({ name: '', phone: '' })} aria-label="Add a new customer">
-                <UserPlus />
-                New
-              </Button>
-            </div>
+            <Select value={customerId} onValueChange={setCustomerId}>
+              <SelectTrigger id="exp-customer">
+                <SelectValue placeholder="Choose a customer" />
+              </SelectTrigger>
+              <SelectContent>
+                {customers.filter((c) => c.active !== false || c.id === customerId).map((c) => (
+                  <SelectItem key={c.id} value={c.id}>
+                    {c.name}
+                    {c.company ? ` - ${c.company}` : ''}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {customers.length === 0 && (
+              <p className="mt-1 text-2xs text-muted-foreground">
+                No customers yet — add them on the <Link to="/bhuiyan_trader/customers" className="text-primary underline">Customers</Link> page.
+              </p>
+            )}
           </Field>
         </div>
-
-        {newCustomer && (
-          <div className={styles.lineCard}>
-            <p className="mb-2 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">New customer</p>
-            <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto_auto]">
-              <Input autoFocus placeholder="Customer name" value={newCustomer.name} onChange={(e) => setNewCustomer({ ...newCustomer, name: e.target.value })} aria-label="New customer name" />
-              <Input placeholder="Phone (optional)" value={newCustomer.phone} onChange={(e) => setNewCustomer({ ...newCustomer, phone: e.target.value })} aria-label="New customer phone" />
-              <Button type="button" size="sm" loading={savingCustomer} disabled={!newCustomer.name.trim()} onClick={addCustomer}>
-                Add customer
-              </Button>
-              <Button type="button" size="sm" variant="ghost" onClick={() => setNewCustomer(null)}>
-                Cancel
-              </Button>
-            </div>
-          </div>
-        )}
 
         <div className="space-y-2">
           <p className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">Items</p>

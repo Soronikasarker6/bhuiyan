@@ -50,6 +50,7 @@ const TradersDashboardPage = lazy(() => import('@/pages/traders/TradersDashboard
 const TradersImportPage = lazy(() => import('@/pages/traders/TradersImportPage'))
 const TradersExportPage = lazy(() => import('@/pages/traders/TradersExportPage'))
 const TradersProductsPage = lazy(() => import('@/pages/traders/TradersProductsPage'))
+const TradersCustomersPage = lazy(() => import('@/pages/traders/TradersCustomersPage'))
 const TradersReportsPage = lazy(() => import('@/pages/traders/TradersReportsPage'))
 const TradersSettingsPage = lazy(() => import('@/pages/traders/TradersSettingsPage'))
 
@@ -180,6 +181,7 @@ export function AppRouter() {
             <Route path="/bhuiyan_trader" element={<Page permission={PERMISSIONS.TRADERS_DASHBOARD_VIEW}><TradersDashboardPage /></Page>} />
             <Route path="/bhuiyan_trader/import" element={<Page permission={PERMISSIONS.TRADERS_IMPORT_VIEW}><TradersImportPage /></Page>} />
             <Route path="/bhuiyan_trader/export" element={<Page permission={PERMISSIONS.TRADERS_EXPORT_VIEW}><TradersExportPage /></Page>} />
+            <Route path="/bhuiyan_trader/customers" element={<Page permission={PERMISSIONS.TRADERS_EXPORT_VIEW}><TradersCustomersPage /></Page>} />
             <Route path="/bhuiyan_trader/products" element={<Page permission={PERMISSIONS.TRADERS_DASHBOARD_VIEW}><TradersProductsPage /></Page>} />
             <Route path="/bhuiyan_trader/ledger" element={<Page permission={PERMISSIONS.TRADERS_LEDGER_VIEW}><TradersLedgerPage /></Page>} />
             <Route path="/bhuiyan_trader/reports" element={<Page permission={PERMISSIONS.TRADERS_REPORTS_VIEW}><TradersReportsPage /></Page>} />
