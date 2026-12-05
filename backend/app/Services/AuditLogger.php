@@ -108,9 +108,10 @@ class AuditLogger
         $module = $explicit ?? AuditEntity::moduleFor($entityType);
         $context = app(CompanyContext::class);
 
-        if (! $context->is(Company::INDUSTRY)
-            && in_array($entityType, [AuditEntity::CASH_TRANSACTION, AuditEntity::TRANSFER, AuditEntity::ACCOUNT], true)) {
-            return Company::LABELS[$context->current()].' — '.$module;
+        // Sign-in/out are recorded before any company is chosen — no label then.
+        $company = $context->currentOrNull();
+        if ($company !== null && $company !== Company::INDUSTRY && ! str_starts_with($module, Company::LABELS[$company])) {
+            return Company::LABELS[$company].' — '.$module;
         }
 
         return $module;

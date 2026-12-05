@@ -112,6 +112,45 @@ class Permissions
      */
     public const AUDIT_VIEW = 'AUDIT_VIEW';
 
+    // ---------------------------------------------------- Bhuiyan Traders
+    // A separate business sharing only users and sign-in. These gate every
+    // /api/traders route; Industry permissions never grant Traders access
+    // and vice versa. Split across roles like Industry's (RoleSeeder).
+
+    /** Opens the Bhuiyan Traders application at all (its dashboard). */
+    public const TRADERS_DASHBOARD_VIEW = 'TRADERS_DASHBOARD_VIEW';
+
+    public const TRADERS_IMPORT_VIEW = 'TRADERS_IMPORT_VIEW';
+
+    public const TRADERS_IMPORT_CREATE = 'TRADERS_IMPORT_CREATE';
+
+    public const TRADERS_IMPORT_EDIT = 'TRADERS_IMPORT_EDIT';
+
+    public const TRADERS_IMPORT_DELETE = 'TRADERS_IMPORT_DELETE';
+
+    public const TRADERS_EXPORT_VIEW = 'TRADERS_EXPORT_VIEW';
+
+    public const TRADERS_EXPORT_CREATE = 'TRADERS_EXPORT_CREATE';
+
+    public const TRADERS_EXPORT_EDIT = 'TRADERS_EXPORT_EDIT';
+
+    public const TRADERS_EXPORT_DELETE = 'TRADERS_EXPORT_DELETE';
+
+    public const TRADERS_LEDGER_VIEW = 'TRADERS_LEDGER_VIEW';
+
+    public const TRADERS_LEDGER_CREATE = 'TRADERS_LEDGER_CREATE';
+
+    public const TRADERS_LEDGER_EDIT = 'TRADERS_LEDGER_EDIT';
+
+    public const TRADERS_LEDGER_DELETE = 'TRADERS_LEDGER_DELETE';
+
+    public const TRADERS_REPORTS_VIEW = 'TRADERS_REPORTS_VIEW';
+
+    /** Traders company profile, products, customers, accounts, categories, units/pricing, PDF preferences. */
+    public const TRADERS_SETTINGS_VIEW = 'TRADERS_SETTINGS_VIEW';
+
+    public const TRADERS_SETTINGS_EDIT = 'TRADERS_SETTINGS_EDIT';
+
     /** @return list<string> every permission name, for seeding and the role editor's checklist. */
     public static function all(): array
     {

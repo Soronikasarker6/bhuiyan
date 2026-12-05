@@ -18,8 +18,12 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        // Reset per request (and per Octane/worker request) — see CompanyContext.
-        $this->app->scoped(\App\Support\CompanyContext::class);
+        // Fresh per request — see CompanyContext. Console work (artisan,
+        // seeders, migrations, tests) explicitly starts on Bhuiyan Industry;
+        // a web request starts with no company until its route sets one.
+        $this->app->scoped(\App\Support\CompanyContext::class, fn ($app) => new \App\Support\CompanyContext(
+            $app->runningInConsole() ? \App\Support\Company::INDUSTRY : null,
+        ));
     }
 
     /**

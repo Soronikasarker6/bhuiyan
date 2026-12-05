@@ -8,8 +8,6 @@ use App\Models\Category;
 use App\Models\Transaction;
 use App\Services\CustomerLedgerService;
 use App\Services\LedgerService;
-use App\Support\Company;
-use App\Support\CompanyContext;
 use App\Support\CompanyRules;
 use App\Support\StaleWrite;
 use Illuminate\Http\Request;
@@ -59,9 +57,9 @@ class TransactionController extends Controller
             'details' => ['nullable', 'string', 'max:255'],
             'account_id' => ['required', CompanyRules::account()],
             'direction' => ['required', 'in:in,out'],
-            'category_id' => ['required', 'exists:categories,id'],
+            'category_id' => ['required', CompanyRules::exists('categories')],
             'amount' => ['required', 'numeric', 'gt:0'],
-            'customer_id' => ['nullable', 'exists:customers,id'],
+            'customer_id' => ['nullable', CompanyRules::exists('customers')],
             'method' => ['nullable', 'string', 'max:40'],
             'reason' => ['nullable', 'string', 'max:255'],
         ]);
@@ -72,11 +70,6 @@ class TransactionController extends Controller
         }
 
         if (! empty($data['customer_id'])) {
-            // Customers and their receivables belong to Bhuiyan Industry's
-            // books; Bhuiyan Traders' ledger records plain receipts only.
-            if (! app(CompanyContext::class)->is(Company::INDUSTRY)) {
-                return response()->json(['message' => 'Customer payments can only be recorded in the Bhuiyan Industry ledger.'], 422);
-            }
             if ($data['direction'] !== 'in') {
                 return response()->json(['message' => 'A customer can only be attached to money coming in.'], 422);
             }
@@ -127,7 +120,7 @@ class TransactionController extends Controller
             'details' => ['nullable', 'string', 'max:255'],
             'account_id' => ['required', CompanyRules::account()],
             'direction' => ['required', 'in:in,out'],
-            'category_id' => ['required', 'exists:categories,id'],
+            'category_id' => ['required', CompanyRules::exists('categories')],
             'amount' => ['required', 'numeric', 'gt:0'],
             'reason' => ['nullable', 'string', 'max:255'],
             'expected_updated_at' => ['nullable', 'string'],
@@ -181,7 +174,11 @@ class TransactionController extends Controller
     {
         $reason = $request->validate(['reason' => ['nullable', 'string', 'max:255']])['reason'] ?? null;
 
-        $this->ledger->voidTransaction($transaction->id, $reason);
+        try {
+            $this->ledger->voidTransaction($transaction->id, $reason);
+        } catch (BusinessRuleException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
 
         return response()->json(null, 204);
     }

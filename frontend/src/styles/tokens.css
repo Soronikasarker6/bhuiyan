@@ -69,5 +69,31 @@
     --sidebar-border: 88 12% 30%;
 
     --radius: 0.625rem;
+
+    /* The olive and brass scales as variables — the same values tailwind.config.js
+       used to hard-code, so Bhuiyan Industry looks exactly as before. They are
+       variables only so another business's theme (styles/traders-theme.css)
+       can recolour them within its own scope. */
+    --primary-50: 88 25% 96%;
+    --primary-100: 88 22% 91%;
+    --primary-200: 87 20% 82%;
+    --primary-300: 87 18% 68%;
+    --primary-400: 88 17% 50%;
+    --primary-500: 88 18% 38%;
+    --primary-600: 88 17% 33%;
+    --primary-700: 88 16% 30%;
+    --primary-800: 88 18% 24%;
+    --primary-900: 88 20% 18%;
+    --primary-950: 88 22% 10%;
+    --brass-50: 38 48% 96%;
+    --brass-100: 38 45% 88%;
+    --brass-200: 38 44% 76%;
+    --brass-300: 38 45% 62%;
+    --brass-400: 38 45% 52%;
+    --brass-500: 38 45% 45%;
+    --brass-600: 38 44% 38%;
+    --brass-700: 38 42% 31%;
+    --brass-800: 38 40% 26%;
+    --brass-900: 38 38% 21%;
   }
 }

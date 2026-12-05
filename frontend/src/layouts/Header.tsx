@@ -186,7 +186,7 @@ export function Header({ onOpenNav }: { onOpenNav: () => void }) {
               <DropdownMenu.Separator className="my-1 h-px bg-border" />
               <DropdownMenu.Item asChild>
                 <Link
-                  to="/settings"
+                  to={shell.id === 'traders' ? '/bhuiyan_trader/settings' : '/settings'}
                   className="flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-[0.8125rem] outline-none focus:bg-accent"
                 >
                   <CircleUser className="h-3.5 w-3.5" aria-hidden />

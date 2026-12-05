@@ -2,24 +2,37 @@
 
 namespace App\Support;
 
-use App\Http\Middleware\SetCompanyContext;
 use InvalidArgumentException;
 
 /**
  * Which company's books the current request (or command) is working on.
  *
- * Registered as a *scoped* singleton (AppServiceProvider), so it is reset for
- * every request — including under long-running workers, where a plain static
- * would leak one request's company into the next. It defaults to Bhuiyan
- * Industry: every existing route, report, seeder and command keeps seeing
- * exactly the records it always did. Only the `company:traders` route
- * middleware ({@see SetCompanyContext}) switches it.
+ * Registered as a *scoped* singleton (AppServiceProvider), so it is fresh for
+ * every request. It never guesses:
+ *   - a web request starts with NO company; its route group sets one
+ *     (`company:industry` for Bhuiyan Industry's API, `company:traders` for
+ *     /api/traders) — see routes/api.php;
+ *   - console work (artisan, seeders, migrations, tests) starts on Bhuiyan
+ *     Industry explicitly, which is what it has always operated on.
+ * Touching company-scoped data with no company set throws
+ * MissingCompanyContextException instead of silently picking one.
  */
 class CompanyContext
 {
-    private string $company = Company::INDUSTRY;
+    public function __construct(private ?string $company = null)
+    {
+        if ($company !== null) {
+            $this->set($company);
+        }
+    }
 
     public function current(): string
+    {
+        return $this->company ?? throw new MissingCompanyContextException;
+    }
+
+    /** The company if one is set — for code that must not fail without one (e.g. audit logging of sign-ins). */
+    public function currentOrNull(): ?string
     {
         return $this->company;
     }
@@ -37,7 +50,13 @@ class CompanyContext
         $this->company = $company;
     }
 
-    /** Runs $callback with another company's books, then restores the previous one. */
+    /** Back to "no company" — used by tests proving nothing falls back silently. */
+    public function clear(): void
+    {
+        $this->company = null;
+    }
+
+    /** Runs $callback with another company's books, then restores the previous state (including "none"). */
     public function run(string $company, callable $callback): mixed
     {
         $previous = $this->company;

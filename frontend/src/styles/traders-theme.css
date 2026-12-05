@@ -1,0 +1,107 @@
+/**
+ * BHUIYAN TRADERS — Red + Dark theme.
+ *
+ * Applied only while a Bhuiyan Traders page is open: AppLayout sets
+ * `data-company="traders"` on <html> for the Traders shell and removes it on
+ * the way out. Every rule here is scoped to that attribute, so Bhuiyan
+ * Industry's look is untouched (verified pixel-for-pixel against Industry
+ * screenshots). Scoping to <html> rather than the layout <div> also covers
+ * what renders outside the layout — dialogs, popovers, toasts — and UI5's own
+ * colours, which `ui5-theme.css` derives from these same tokens on :root.
+ *
+ * Only tokens and the shell surfaces are overridden; components keep reading
+ * `primary`, `brass`, `sidebar`, … exactly as in Industry.
+ */
+html[data-company='traders'] {
+  /* Cool, neutral light surfaces: a business dashboard, not limestone. */
+  --background: 220 16% 96%;
+  --foreground: 222 20% 12%;
+  --card: 0 0% 100%;
+  --card-foreground: 222 20% 12%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 222 20% 12%;
+
+  /* Red is the house accent: primary actions, active state, focus. */
+  --primary: 356 72% 42%;
+  --primary-foreground: 0 0% 100%;
+  --ring: 356 72% 42%;
+
+  --secondary: 220 14% 93%;
+  --secondary-foreground: 222 18% 18%;
+  --muted: 220 14% 94%;
+  --muted-foreground: 220 9% 40%;
+  --accent: 220 14% 91%;
+  --accent-foreground: 222 18% 18%;
+  --border: 220 13% 87%;
+  --input: 220 13% 80%;
+
+  /* Destructive stays clearly separate from the red brand: deeper, warmer. */
+  --destructive: 12 78% 38%;
+
+  /* Secondary information: graphite instead of Industry's brass. */
+  --brass: 220 10% 40%;
+  --brass-50: 220 16% 96%;
+  --brass-100: 220 14% 91%;
+  --brass-200: 220 12% 82%;
+  --brass-300: 220 10% 68%;
+  --brass-400: 220 9% 54%;
+  --brass-500: 220 10% 42%;
+  --brass-600: 220 11% 34%;
+  --brass-700: 220 13% 27%;
+  --brass-800: 220 15% 20%;
+  --brass-900: 222 18% 14%;
+
+  /* The red scale. */
+  --primary-50: 356 82% 97%;
+  --primary-100: 356 78% 93%;
+  --primary-200: 356 74% 85%;
+  --primary-300: 356 70% 72%;
+  --primary-400: 356 68% 58%;
+  --primary-500: 356 70% 50%;
+  --primary-600: 356 72% 44%;
+  --primary-700: 356 72% 38%;
+  --primary-800: 356 70% 31%;
+  --primary-900: 356 68% 24%;
+  --primary-950: 356 70% 14%;
+
+  /* Dark navigation. */
+  --sidebar: 222 24% 9%;
+  --sidebar-foreground: 220 20% 96%;
+  --sidebar-muted: 220 10% 66%;
+  --sidebar-accent: 222 20% 16%;
+  --sidebar-accent-foreground: 0 0% 100%;
+  --sidebar-border: 222 16% 19%;
+}
+
+/* Plain neutral field instead of Industry's limestone slab. */
+html[data-company='traders'] .stone-field {
+  background-color: hsl(var(--background));
+  background-image: none;
+}
+
+/* Dark rail with a faint red glow at the top; no Industry photographs. */
+html[data-company='traders'] .stone-rail {
+  background-color: hsl(var(--sidebar));
+  background-image: linear-gradient(180deg, hsl(356 45% 14%) 0%, hsl(222 24% 10%) 22%, hsl(222 26% 7%) 100%);
+  box-shadow: inset -1px 0 0 hsl(222 30% 4% / 0.8);
+}
+html[data-company='traders'] .stone-rail::after {
+  display: none;
+}
+
+html[data-company='traders'] .stone-topbar {
+  background: hsl(0 0% 100% / 0.9);
+  border-bottom: 1px solid hsl(220 13% 85%);
+}
+
+/* Active item: a dark tile edged in red. */
+html[data-company='traders'] .stone-nav-active {
+  background: hsl(var(--sidebar-accent));
+  box-shadow:
+    inset 3px 0 0 hsl(356 78% 55%),
+    inset 0 1px 0 hsl(0 0% 100% / 0.06),
+    0 1px 2px hsl(222 30% 3% / 0.5);
+}
+html[data-company='traders'] .stone-motto::after {
+  background: hsl(356 70% 55% / 0.6);
+}

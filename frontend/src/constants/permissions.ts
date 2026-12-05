@@ -88,6 +88,25 @@ export const PERMISSIONS = {
    * menu item here is a courtesy, never the control.
    */
   AUDIT_VIEW: 'AUDIT_VIEW',
+
+  // ---- Bhuiyan Traders — a separate business; only users/sign-in are shared.
+  // Mirrors backend Permissions.php; Industry permissions never open Traders.
+  TRADERS_DASHBOARD_VIEW: 'TRADERS_DASHBOARD_VIEW',
+  TRADERS_IMPORT_VIEW: 'TRADERS_IMPORT_VIEW',
+  TRADERS_IMPORT_CREATE: 'TRADERS_IMPORT_CREATE',
+  TRADERS_IMPORT_EDIT: 'TRADERS_IMPORT_EDIT',
+  TRADERS_IMPORT_DELETE: 'TRADERS_IMPORT_DELETE',
+  TRADERS_EXPORT_VIEW: 'TRADERS_EXPORT_VIEW',
+  TRADERS_EXPORT_CREATE: 'TRADERS_EXPORT_CREATE',
+  TRADERS_EXPORT_EDIT: 'TRADERS_EXPORT_EDIT',
+  TRADERS_EXPORT_DELETE: 'TRADERS_EXPORT_DELETE',
+  TRADERS_LEDGER_VIEW: 'TRADERS_LEDGER_VIEW',
+  TRADERS_LEDGER_CREATE: 'TRADERS_LEDGER_CREATE',
+  TRADERS_LEDGER_EDIT: 'TRADERS_LEDGER_EDIT',
+  TRADERS_LEDGER_DELETE: 'TRADERS_LEDGER_DELETE',
+  TRADERS_REPORTS_VIEW: 'TRADERS_REPORTS_VIEW',
+  TRADERS_SETTINGS_VIEW: 'TRADERS_SETTINGS_VIEW',
+  TRADERS_SETTINGS_EDIT: 'TRADERS_SETTINGS_EDIT',
 } as const
 
 export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS]
@@ -175,4 +194,19 @@ export const PERMISSION_GROUPS: Array<{ label: string; permissions: Permission[]
   // decision than any of the operational customer permissions, and the role
   // editor should not let it be ticked by accident alongside them.
   { label: 'Customer Ledger (Private)', permissions: [PERMISSIONS.CUSTOMER_INTERNAL_LEDGER_VIEW] },
+  // Bhuiyan Traders — its own groups, so granting Traders access is a separate, deliberate choice.
+  { label: 'Traders — Dashboard & Reports', permissions: [PERMISSIONS.TRADERS_DASHBOARD_VIEW, PERMISSIONS.TRADERS_REPORTS_VIEW] },
+  {
+    label: 'Traders — Import',
+    permissions: [PERMISSIONS.TRADERS_IMPORT_VIEW, PERMISSIONS.TRADERS_IMPORT_CREATE, PERMISSIONS.TRADERS_IMPORT_EDIT, PERMISSIONS.TRADERS_IMPORT_DELETE],
+  },
+  {
+    label: 'Traders — Export',
+    permissions: [PERMISSIONS.TRADERS_EXPORT_VIEW, PERMISSIONS.TRADERS_EXPORT_CREATE, PERMISSIONS.TRADERS_EXPORT_EDIT, PERMISSIONS.TRADERS_EXPORT_DELETE],
+  },
+  {
+    label: 'Traders — Cash & Bank Ledger',
+    permissions: [PERMISSIONS.TRADERS_LEDGER_VIEW, PERMISSIONS.TRADERS_LEDGER_CREATE, PERMISSIONS.TRADERS_LEDGER_EDIT, PERMISSIONS.TRADERS_LEDGER_DELETE],
+  },
+  { label: 'Traders — Settings', permissions: [PERMISSIONS.TRADERS_SETTINGS_VIEW, PERMISSIONS.TRADERS_SETTINGS_EDIT] },
 ]

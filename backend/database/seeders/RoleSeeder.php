@@ -50,6 +50,7 @@ class RoleSeeder extends Seeder
             fn (string $name) => ! str_starts_with($name, 'SETTINGS_')
                 && ! str_starts_with($name, 'USERS_')
                 && ! str_starts_with($name, 'ROLES_')
+                && ! str_starts_with($name, 'TRADERS_SETTINGS_')
                 && ! in_array($name, self::ADMIN_ONLY, true),
         )));
 
@@ -63,6 +64,7 @@ class RoleSeeder extends Seeder
                 && ! str_starts_with($name, 'SETTINGS_')
                 && ! str_starts_with($name, 'USERS_')
                 && ! str_starts_with($name, 'ROLES_')
+                && ! str_starts_with($name, 'TRADERS_SETTINGS_')
                 && ! str_starts_with($name, 'CLOSING_')
                 && $name !== Permissions::SALES_RATE_VIEW
                 && ! in_array($name, self::ADMIN_ONLY, true),

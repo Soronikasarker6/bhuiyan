@@ -307,6 +307,9 @@ class LedgerService
             if ($transaction->reference_sale_id) {
                 throw new BusinessRuleException('This entry is the amount paid on an invoice — it can only change by editing that sale.');
             }
+            if ($transaction->trader_import_id) {
+                throw new BusinessRuleException('This entry is the amount paid on an import — it can only change by editing that import.');
+            }
 
             $before = $this->audit->snapshot($transaction);
 
@@ -426,6 +429,10 @@ class LedgerService
                 $this->voidTransfer($transaction, $reason);
 
                 return;
+            }
+
+            if ($transaction->trader_import_id) {
+                throw new BusinessRuleException('This entry is the amount paid on an import — remove it by editing or cancelling that import.');
             }
 
             if ($transaction->customer_transaction_id) {

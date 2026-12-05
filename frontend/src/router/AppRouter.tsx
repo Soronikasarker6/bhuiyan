@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AppLayout } from '@/layouts/AppLayout'
+import { TradersDataProvider } from '@/features/traders/TradersData'
 import { PageSkeleton } from '@/components/PageSkeleton'
 import { PERMISSIONS } from '@/constants/permissions'
 import { RequireAuth } from './RequireAuth'
@@ -45,10 +46,16 @@ const SettingsPage = lazy(() => import('@/pages/SettingsPage'))
 const AuditHistoryPage = lazy(() => import('@/pages/AuditHistoryPage'))
 const CustomerInternalLedgerPage = lazy(() => import('@/pages/CustomerInternalLedgerPage'))
 const TradersLedgerPage = lazy(() => import('@/pages/TradersLedgerPage'))
+const TradersDashboardPage = lazy(() => import('@/pages/traders/TradersDashboardPage'))
+const TradersImportPage = lazy(() => import('@/pages/traders/TradersImportPage'))
+const TradersExportPage = lazy(() => import('@/pages/traders/TradersExportPage'))
+const TradersProductsPage = lazy(() => import('@/pages/traders/TradersProductsPage'))
+const TradersReportsPage = lazy(() => import('@/pages/traders/TradersReportsPage'))
+const TradersSettingsPage = lazy(() => import('@/pages/traders/TradersSettingsPage'))
 
 const PUBLIC_TITLE = 'Bhuiyan Industry — Limestone Manufacturer in Demra, Dhaka'
 const APP_TITLE = 'BHUIYAN INDUSTRY — Accounts & Production'
-const TRADERS_TITLE = 'BHUIYAN TRADERS — Cash & Bank Ledger'
+const TRADERS_TITLE = 'BHUIYAN TRADERS — Import, Export & Accounts'
 
 /**
  * index.html is written for the public homepage (title, description,
@@ -62,7 +69,7 @@ function SeoForRoute() {
   const isPublic = !__OFFLINE__ && pathname === '/'
 
   useEffect(() => {
-    document.title = isPublic ? PUBLIC_TITLE : pathname === '/bhuiyan_trader' ? TRADERS_TITLE : APP_TITLE
+    document.title = isPublic ? PUBLIC_TITLE : pathname.startsWith('/bhuiyan_trader') ? TRADERS_TITLE : APP_TITLE
 
     let robots = document.querySelector<HTMLMetaElement>('meta[name="robots"]')
     if (isPublic) {
@@ -163,8 +170,20 @@ export function AppRouter() {
               Bhuiyan Industry's frame. `key` remounts the layout when moving
               between the two, so their sidebar state never mixes. Backend
               build only: Traders' books live on the server. */}
-          <Route element={<AppLayout key="traders" shell="traders" />}>
-            <Route path="/bhuiyan_trader" element={<Page permission={PERMISSIONS.LEDGER_VIEW}><TradersLedgerPage /></Page>} />
+          <Route
+            element={
+              <TradersDataProvider>
+                <AppLayout key="traders" shell="traders" />
+              </TradersDataProvider>
+            }
+          >
+            <Route path="/bhuiyan_trader" element={<Page permission={PERMISSIONS.TRADERS_DASHBOARD_VIEW}><TradersDashboardPage /></Page>} />
+            <Route path="/bhuiyan_trader/import" element={<Page permission={PERMISSIONS.TRADERS_IMPORT_VIEW}><TradersImportPage /></Page>} />
+            <Route path="/bhuiyan_trader/export" element={<Page permission={PERMISSIONS.TRADERS_EXPORT_VIEW}><TradersExportPage /></Page>} />
+            <Route path="/bhuiyan_trader/products" element={<Page permission={PERMISSIONS.TRADERS_DASHBOARD_VIEW}><TradersProductsPage /></Page>} />
+            <Route path="/bhuiyan_trader/ledger" element={<Page permission={PERMISSIONS.TRADERS_LEDGER_VIEW}><TradersLedgerPage /></Page>} />
+            <Route path="/bhuiyan_trader/reports" element={<Page permission={PERMISSIONS.TRADERS_REPORTS_VIEW}><TradersReportsPage /></Page>} />
+            <Route path="/bhuiyan_trader/settings" element={<Page permission={PERMISSIONS.TRADERS_SETTINGS_VIEW}><TradersSettingsPage /></Page>} />
           </Route>
         </Route>
       </Routes>

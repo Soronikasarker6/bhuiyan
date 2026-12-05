@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use App\Support\CompanyRules;
 
 class StoreShipmentRequest extends FormRequest
 {
@@ -15,7 +16,7 @@ class StoreShipmentRequest extends FormRequest
     {
         return [
             'date' => ['required', 'date', 'before_or_equal:today'],
-            'product_id' => ['required', 'exists:products,id'],
+            'product_id' => ['required', CompanyRules::exists('products')],
             'ship_name' => ['nullable', 'string', 'max:120'],
             'serial_no' => ['nullable', 'string', 'max:60'],
             'truck_no' => ['nullable', 'string', 'max:40'],

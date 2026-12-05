@@ -1,0 +1,317 @@
+import { Fragment, useEffect, useMemo, useState } from 'react'
+import { ChevronDown, ChevronRight, Coins, FileText, HandCoins, Pencil, Receipt, Trash2, Users, Wallet } from 'lucide-react'
+import { Section } from '@/components/PageHeader'
+import { StatCard, StatGrid } from '@/components/StatCard'
+import { EmptyState } from '@/components/EmptyState'
+import { PageSkeleton } from '@/components/PageSkeleton'
+import { ExportMenu } from '@/components/ExportMenu'
+import { ReasonDialog } from '@/components/ReasonDialog'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { Field } from '@/components/Field'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { DatePicker } from '@/components/ui/date-picker'
+import { DateRangePicker } from '@/components/ui/date-range-picker'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { ExportForm } from '@/features/traders/ExportForm'
+import { QuantityText } from '@/features/traders/TonFeetFields'
+import { useTradersData } from '@/features/traders/TradersData'
+import { usePrint, printPayloadToCsv } from '@/features/reports/PrintSheet'
+import { usePageHeader } from '@/hooks/usePageHeader'
+import { usePermission } from '@/hooks/useAuth'
+import { PERMISSIONS } from '@/constants/permissions'
+import { tradersService } from '@/services/api/tradersService'
+import type { TraderExport } from '@/types'
+import { downloadTextFile } from '@/utils/download'
+import { formatCurrency, formatDate, todayISO } from '@/utils/format'
+import { customerDues, exportReport, exportTotals, inRange, invoicePayload } from '@/utils/tradersReports'
+import { UNIT_LABEL } from '@/utils/tonFeet'
+
+const ALL = '__all__'
+
+/** /bhuiyan_trader/export — Bhuiyan Traders' sales invoices and customer dues. */
+export default function TradersExportPage() {
+  const { data, loading, save } = useTradersData()
+  const { print } = usePrint()
+  const canCreate = usePermission(PERMISSIONS.TRADERS_EXPORT_CREATE)
+  const canEdit = usePermission(PERMISSIONS.TRADERS_EXPORT_EDIT)
+  const canDelete = usePermission(PERMISSIONS.TRADERS_EXPORT_DELETE)
+
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [customerFilter, setCustomerFilter] = useState(ALL)
+  const [productFilter, setProductFilter] = useState(ALL)
+  const [editing, setEditing] = useState<TraderExport | null>(null)
+  const [cancelling, setCancelling] = useState<TraderExport | null>(null)
+  const [expanded, setExpanded] = useState<string | null>(null)
+  const [invoiceNo, setInvoiceNo] = useState('')
+  const [payment, setPayment] = useState<{ customerId: string; amount: string; date: string; accountId: string } | null>(null)
+
+  // The next number is the server's to give; this only previews it on the form.
+  useEffect(() => {
+    if (!canCreate) return
+    tradersService.nextInvoiceNo(todayISO()).then(setInvoiceNo).catch(() => setInvoiceNo(''))
+  }, [canCreate, data.exports.length, data.settings.invoicePrefix])
+
+  const customerName = (id: string) => data.customers.find((c) => c.id === id)?.name ?? '—'
+  const productName = (id: string) => data.products.find((p) => p.id === id)?.name ?? '—'
+  const brand = { name: data.profile.name, tagline: data.profile.tagline }
+
+  const filtered = useMemo(
+    () =>
+      data.exports.filter(
+        (e) =>
+          inRange(e.date, from || undefined, to || undefined) &&
+          (customerFilter === ALL || e.customerId === customerFilter) &&
+          (productFilter === ALL || e.items.some((i) => i.productId === productFilter)),
+      ),
+    [data.exports, from, to, customerFilter, productFilter],
+  )
+  const totals = useMemo(() => exportTotals(filtered), [filtered])
+  const dues = useMemo(() => customerDues(data.customers, data.customerTransactions), [data.customers, data.customerTransactions])
+  const outstanding = [...dues.entries()].filter(([, due]) => due > 0.004).sort((a, b) => b[1] - a[1])
+  const totalDue = outstanding.reduce((s, [, d]) => s + d, 0)
+
+  const rangeLabel = from || to ? `${from ? formatDate(from) : '…'} – ${to ? formatDate(to) : '…'}` : 'All dates'
+  const filterLabel = [
+    rangeLabel,
+    customerFilter !== ALL ? customerName(customerFilter) : null,
+    productFilter !== ALL ? productName(productFilter) : null,
+  ].filter(Boolean).join(' · ')
+  const report = () => exportReport(filtered, data.customers, data.products, { rangeLabel: filterLabel, brand, footnote: data.settings.pdfFooterNote })
+
+  usePageHeader({
+    title: 'Export',
+    description: 'Sales invoices billed per line in TON or Feet. Each invoice adds to the customer’s due.',
+    actions: (
+      <ExportMenu
+        disabled={filtered.length === 0}
+        onPdf={() => print(report())}
+        onCsv={() => downloadTextFile(`bhuiyan-traders-exports-${todayISO()}.csv`, printPayloadToCsv(report()), 'text/csv;charset=utf-8;')}
+      />
+    ),
+  })
+
+  if (loading) return <PageSkeleton />
+
+  const filtersActive = Boolean(from || to || customerFilter !== ALL || productFilter !== ALL)
+
+  return (
+    <div className="space-y-4">
+      <StatGrid columns={4}>
+        <StatCard label="Invoices" icon={Receipt} accent="primary" value={<span className="text-2xl font-bold">{totals.count}</span>} footer={<span className="text-2xs text-muted-foreground">{rangeLabel}</span>} />
+        <StatCard label="Sales value" icon={Coins} accent="brass" value={<span className="font-mono text-2xl font-bold">{formatCurrency(totals.value)}</span>} footer={<span className="text-2xs text-muted-foreground">TON {totals.billedTon.toLocaleString('en-US', { maximumFractionDigits: 3 })} · Feet {totals.billedFeet.toLocaleString('en-US', { maximumFractionDigits: 3 })} billed</span>} />
+        <StatCard label="Paid at sale" icon={Wallet} accent="success" value={<span className="font-mono text-2xl font-bold">{formatCurrency(totals.paidNow)}</span>} />
+        <StatCard label="Customer dues" icon={Users} value={<span className="font-mono text-2xl font-bold">{formatCurrency(totalDue)}</span>} footer={<span className="text-2xs text-muted-foreground">{outstanding.length} customers owe</span>} />
+      </StatGrid>
+
+      {(canCreate || (editing && canEdit)) && (
+        <ExportForm
+          editing={editing}
+          invoiceNo={invoiceNo || 'new invoice'}
+          customers={data.customers}
+          products={data.products}
+          accounts={data.accounts}
+          feetPerTon={data.settings.feetPerTon}
+          defaultUnit={data.settings.defaultUnit}
+          onCancelEdit={() => setEditing(null)}
+          onCreateCustomer={async (name, phone) => {
+            let created = null as Awaited<ReturnType<typeof tradersService.createCustomer>> | null
+            const ok = await save(async () => {
+              created = await tradersService.createCustomer({ name, phone: phone || undefined })
+            }, `${name} added`)
+            return ok ? created : null
+          }}
+          onSubmit={async (input) => {
+            const ok = editing
+              ? await save(() => tradersService.updateExport(editing.id, input), `Invoice ${editing.invoiceNo} corrected`)
+              : await save(() => tradersService.createExport(input), 'Export recorded')
+            if (ok) setEditing(null)
+            return ok
+          }}
+        />
+      )}
+
+      <Section title="Invoices" description={`${filtered.length} of ${data.exports.length} invoices${filtersActive ? ' · filtered' : ''}`} noPadding>
+        <div className="grid gap-2 border-b border-border bg-secondary/30 p-3 sm:grid-cols-2 xl:grid-cols-[minmax(16rem,1.2fr)_1fr_1fr_auto] [&>*]:min-w-0">
+          <DateRangePicker from={from} to={to} onChange={(f, t) => { setFrom(f); setTo(t) }} aria-label="Date range" />
+          <Select value={customerFilter} onValueChange={setCustomerFilter}>
+            <SelectTrigger id="exp-filter-customer"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL}>All customers</SelectItem>
+              {data.customers.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Select value={productFilter} onValueChange={setProductFilter}>
+            <SelectTrigger id="exp-filter-product"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL}>All products</SelectItem>
+              {data.products.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}{p.active ? '' : ' (inactive)'}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          {filtersActive && (
+            <Button variant="ghost" size="sm" onClick={() => { setFrom(''); setTo(''); setCustomerFilter(ALL); setProductFilter(ALL) }}>
+              Clear
+            </Button>
+          )}
+        </div>
+
+        {filtered.length === 0 ? (
+          <EmptyState icon={Receipt} size="sm" title={data.exports.length ? 'No invoices match these filters' : 'No exports yet'} description={data.exports.length ? 'Widen the date range or clear a filter.' : 'Record the first invoice above.'} />
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead />
+                <TableHead>Invoice</TableHead>
+                <TableHead>Date</TableHead>
+                <TableHead>Customer</TableHead>
+                <TableHead>Items</TableHead>
+                <TableHead numeric>Total</TableHead>
+                <TableHead numeric>Paid at sale</TableHead>
+                <TableHead />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filtered.map((e) => {
+                const open = expanded === e.id
+                return (
+                  <Fragment key={e.id}>
+                    <TableRow className="cursor-pointer" onClick={() => setExpanded(open ? null : e.id)} data-state={editing?.id === e.id ? 'selected' : undefined}>
+                      <TableCell>{open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}</TableCell>
+                      <TableCell className="whitespace-nowrap font-mono text-xs font-medium">{e.invoiceNo}</TableCell>
+                      <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(e.date)}</TableCell>
+                      <TableCell className="font-medium">{customerName(e.customerId)}</TableCell>
+                      <TableCell className="max-w-[16rem] truncate text-muted-foreground">
+                        {e.items.length === 1 ? productName(e.items[0]!.productId) : `${e.items.length} items`}
+                      </TableCell>
+                      <TableCell numeric className="font-semibold">{formatCurrency(e.total)}</TableCell>
+                      <TableCell numeric>{e.paidAmount > 0 ? formatCurrency(e.paidAmount) : <span className="text-muted-foreground">—</span>}</TableCell>
+                      <TableCell numeric onClick={(ev) => ev.stopPropagation()}>
+                        <div className="flex justify-end gap-1">
+                          <Button size="icon-sm" variant="ghost" aria-label={`Print invoice ${e.invoiceNo}`} onClick={() => print(invoicePayload(e, data.customers.find((c) => c.id === e.customerId), data.products, { brand, footnote: data.settings.pdfFooterNote }))}>
+                            <FileText />
+                          </Button>
+                          {canEdit && (
+                            <Button size="icon-sm" variant="ghost" aria-label={`Edit invoice ${e.invoiceNo}`} onClick={() => { setEditing(e); window.scrollTo({ top: 0, behavior: 'smooth' }) }}>
+                              <Pencil />
+                            </Button>
+                          )}
+                          {canDelete && (
+                            <Button size="icon-sm" variant="ghost" className="hover:text-destructive" aria-label={`Cancel invoice ${e.invoiceNo}`} onClick={() => setCancelling(e)}>
+                              <Trash2 />
+                            </Button>
+                          )}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                    {open && (
+                      <TableRow className="hover:bg-transparent">
+                        <TableCell />
+                        <TableCell colSpan={7} className="bg-secondary/30 p-3">
+                          <ul className="space-y-1 text-[0.8125rem]">
+                            {e.items.map((item) => (
+                              <li key={item.id} className="flex flex-wrap items-baseline justify-between gap-2">
+                                <span className="font-medium">{productName(item.productId)}</span>
+                                <QuantityText unit={item.unit} ton={item.ton} feet={item.feet} tonEstimated={item.tonEstimated} feetEstimated={item.feetEstimated} />
+                                <span className="text-muted-foreground">× {formatCurrency(item.rate)}/{UNIT_LABEL[item.unit]}</span>
+                                <span className="font-mono font-semibold">{formatCurrency(item.lineTotal)}</span>
+                              </li>
+                            ))}
+                          </ul>
+                          {e.notes && <p className="mt-2 text-2xs text-muted-foreground">{e.notes}</p>}
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </Fragment>
+                )
+              })}
+            </TableBody>
+          </Table>
+        )}
+      </Section>
+
+      <Section title="Customer dues" description="What each customer owes across all invoices and payments" noPadding>
+        {outstanding.length === 0 ? (
+          <p className="p-4 text-[0.8125rem] text-muted-foreground">No customer owes anything.</p>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Customer</TableHead>
+                <TableHead numeric>Due</TableHead>
+                <TableHead />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {outstanding.map(([customerId, due]) => (
+                <TableRow key={customerId}>
+                  <TableCell className="font-medium">{customerName(customerId)}</TableCell>
+                  <TableCell numeric className="font-semibold text-destructive">{formatCurrency(due)}</TableCell>
+                  <TableCell numeric>
+                    {canCreate && (
+                      <Button size="sm" variant="outline" onClick={() => setPayment({ customerId, amount: String(Math.round(due * 100) / 100), date: todayISO(), accountId: data.accounts[0]?.id ?? '' })}>
+                        <HandCoins />
+                        Receive payment
+                      </Button>
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </Section>
+
+      <ConfirmDialog
+        open={payment !== null}
+        onOpenChange={(open) => !open && setPayment(null)}
+        variant="success"
+        title={payment ? `Receive payment from ${customerName(payment.customerId)}` : ''}
+        description="Reduces the customer's due and records a Cash In in the Bhuiyan Traders ledger."
+        confirmLabel="Record payment"
+        confirmDisabled={!payment || !(Number(payment.amount) > 0) || !payment.accountId}
+        onConfirm={async () => {
+          if (!payment) return
+          await save(
+            () => tradersService.recordPayment(payment.customerId, { date: payment.date, amount: Number(payment.amount), accountId: payment.accountId }),
+            'Payment recorded',
+          )
+        }}
+      >
+        {payment && (
+          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+            <Field label="Date" htmlFor="pay-date">
+              <DatePicker id="pay-date" value={payment.date} max={todayISO()} onChange={(date) => setPayment({ ...payment, date })} />
+            </Field>
+            <Field label="Amount" htmlFor="pay-amount">
+              <Input id="pay-amount" type="number" inputMode="decimal" min={0} step="any" value={payment.amount} onChange={(e) => setPayment({ ...payment, amount: e.target.value })} />
+            </Field>
+            <Field label="Into account" htmlFor="pay-account">
+              <Select value={payment.accountId} onValueChange={(accountId) => setPayment({ ...payment, accountId })}>
+                <SelectTrigger id="pay-account"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {data.accounts.map((a) => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </Field>
+          </div>
+        )}
+      </ConfirmDialog>
+
+      <ReasonDialog
+        open={cancelling !== null}
+        onOpenChange={(open) => !open && setCancelling(null)}
+        title={cancelling ? `Cancel invoice ${cancelling.invoiceNo}?` : ''}
+        description="The invoice is removed from the customer's due, and any amount paid at sale is removed from the Cash & Bank Ledger. Everything stays in the audit history, and the invoice number is never reused."
+        confirmLabel="Cancel invoice"
+        onConfirm={async (reason) => {
+          if (!cancelling) return
+          await save(() => tradersService.removeExport(cancelling.id, reason), `Invoice ${cancelling.invoiceNo} cancelled`)
+          setCancelling(null)
+        }}
+      />
+    </div>
+  )
+}

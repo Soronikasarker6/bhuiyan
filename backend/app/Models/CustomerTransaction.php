@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToCompany;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -20,11 +21,11 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  */
 class CustomerTransaction extends Model
 {
-    use HasFactory, SoftDeletes;
+    use BelongsToCompany, HasFactory, SoftDeletes;
 
     protected $fillable = [
         'customer_id', 'date', 'type', 'reference', 'description',
-        'debit', 'credit', 'reference_sale_id', 'linked_account_id', 'method',
+        'debit', 'credit', 'reference_sale_id', 'trader_export_id', 'linked_account_id', 'method',
         'voided_by_user_id', 'void_reason',
     ];
 

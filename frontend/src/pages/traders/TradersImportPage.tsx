@@ -1,0 +1,185 @@
+import { useMemo, useState } from 'react'
+import { Coins, Pencil, Scale, Search, Ship, Trash2 } from 'lucide-react'
+import { Section } from '@/components/PageHeader'
+import { StatCard, StatGrid } from '@/components/StatCard'
+import { EmptyState } from '@/components/EmptyState'
+import { PageSkeleton } from '@/components/PageSkeleton'
+import { ExportMenu } from '@/components/ExportMenu'
+import { ReasonDialog } from '@/components/ReasonDialog'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { DateRangePicker } from '@/components/ui/date-range-picker'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { ImportForm } from '@/features/traders/ImportForm'
+import { QuantityText } from '@/features/traders/TonFeetFields'
+import { useTradersData } from '@/features/traders/TradersData'
+import { usePrint, printPayloadToCsv } from '@/features/reports/PrintSheet'
+import { usePageHeader } from '@/hooks/usePageHeader'
+import { usePermission } from '@/hooks/useAuth'
+import { PERMISSIONS } from '@/constants/permissions'
+import { tradersService } from '@/services/api/tradersService'
+import type { TraderImport } from '@/types'
+import { downloadTextFile } from '@/utils/download'
+import { formatCurrency, formatDate, todayISO } from '@/utils/format'
+import { importReport, importTotals, inRange, qty } from '@/utils/tradersReports'
+import { UNIT_LABEL } from '@/utils/tonFeet'
+
+/** /bhuiyan_trader/import — Bhuiyan Traders' boat loads. */
+export default function TradersImportPage() {
+  const { data, loading, save } = useTradersData()
+  const { print } = usePrint()
+  const canCreate = usePermission(PERMISSIONS.TRADERS_IMPORT_CREATE)
+  const canEdit = usePermission(PERMISSIONS.TRADERS_IMPORT_EDIT)
+  const canDelete = usePermission(PERMISSIONS.TRADERS_IMPORT_DELETE)
+
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [search, setSearch] = useState('')
+  const [editing, setEditing] = useState<TraderImport | null>(null)
+  const [cancelling, setCancelling] = useState<TraderImport | null>(null)
+
+  const filtered = useMemo(() => {
+    const needle = search.trim().toLowerCase()
+    return data.imports.filter((i) => inRange(i.date, from || undefined, to || undefined) && (!needle || i.boatName.toLowerCase().includes(needle)))
+  }, [data.imports, from, to, search])
+  const totals = useMemo(() => importTotals(filtered), [filtered])
+  const accountName = (id: string | null) => data.accounts.find((a) => a.id === id)?.name ?? '—'
+
+  const rangeLabel = from || to ? `${from ? formatDate(from) : '…'} – ${to ? formatDate(to) : '…'}` : 'All dates'
+  const report = () =>
+    importReport(filtered, {
+      rangeLabel: search ? `${rangeLabel} · boat “${search}”` : rangeLabel,
+      brand: { name: data.profile.name, tagline: data.profile.tagline },
+      footnote: data.settings.pdfFooterNote,
+    })
+
+  usePageHeader({
+    title: 'Import',
+    description: 'Boat loads, billed in TON or Feet. The other unit is shown as an estimate unless measured.',
+    actions: (
+      <ExportMenu
+        disabled={filtered.length === 0}
+        onPdf={() => print(report())}
+        onCsv={() => downloadTextFile(`bhuiyan-traders-imports-${todayISO()}.csv`, printPayloadToCsv(report()), 'text/csv;charset=utf-8;')}
+      />
+    ),
+  })
+
+  if (loading) return <PageSkeleton />
+
+  return (
+    <div className="space-y-4">
+      <StatGrid columns={4}>
+        <StatCard label="Imports" icon={Ship} accent="primary" value={<span className="text-2xl font-bold">{totals.count}</span>} footer={<span className="text-2xs text-muted-foreground">{rangeLabel}</span>} />
+        <StatCard label="Billed in TON" icon={Scale} value={<span className="font-mono text-2xl font-bold">{qty(totals.billedTon)}</span>} footer={<span className="text-2xs text-muted-foreground">TON-priced imports only</span>} />
+        <StatCard label="Billed in Feet" icon={Scale} value={<span className="font-mono text-2xl font-bold">{qty(totals.billedFeet)}</span>} footer={<span className="text-2xs text-muted-foreground">Feet-priced imports only</span>} />
+        <StatCard label="Import value" icon={Coins} accent="brass" value={<span className="font-mono text-2xl font-bold">{formatCurrency(totals.value)}</span>} footer={<span className="text-2xs text-muted-foreground">Paid now {formatCurrency(totals.paid)}</span>} />
+      </StatGrid>
+
+      {(canCreate || (editing && canEdit)) && (
+        <ImportForm
+          editing={editing}
+          accounts={data.accounts}
+          feetPerTon={data.settings.feetPerTon}
+          defaultUnit={data.settings.defaultUnit}
+          onCancelEdit={() => setEditing(null)}
+          onSubmit={async (input) => {
+            const ok = editing
+              ? await save(() => tradersService.updateImport(editing.id, input), 'Import corrected')
+              : await save(() => tradersService.createImport(input), 'Import recorded')
+            if (ok) setEditing(null)
+            return ok
+          }}
+        />
+      )}
+
+      <Section title="Import history" description={`${filtered.length} of ${data.imports.length} imports`} noPadding>
+        <div className="flex flex-col gap-2 border-b border-border bg-secondary/30 p-3 sm:flex-row">
+          <div className="relative sm:w-64">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
+            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search boat name" className="pl-8" aria-label="Search boat name" />
+          </div>
+          <div className="sm:w-72">
+            <DateRangePicker from={from} to={to} onChange={(f, t) => { setFrom(f); setTo(t) }} aria-label="Date range" />
+          </div>
+          {(from || to || search) && (
+            <Button variant="ghost" size="sm" onClick={() => { setFrom(''); setTo(''); setSearch('') }}>
+              Clear filters
+            </Button>
+          )}
+        </div>
+
+        {filtered.length === 0 ? (
+          <EmptyState icon={Ship} size="sm" title={data.imports.length ? 'No imports match these filters' : 'No imports yet'} description={data.imports.length ? 'Widen the date range or clear the search.' : 'Record the first boat load above.'} />
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Date</TableHead>
+                <TableHead>Boat</TableHead>
+                <TableHead>Quantity</TableHead>
+                <TableHead numeric>Price</TableHead>
+                <TableHead numeric>Total</TableHead>
+                <TableHead numeric>Paid now</TableHead>
+                <TableHead />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filtered.map((i) => (
+                <TableRow key={i.id} data-state={editing?.id === i.id ? 'selected' : undefined}>
+                  <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(i.date)}</TableCell>
+                  <TableCell className="font-medium">{i.boatName}</TableCell>
+                  <TableCell>
+                    <QuantityText unit={i.unit} ton={i.ton} feet={i.feet} tonEstimated={i.tonEstimated} feetEstimated={i.feetEstimated} />
+                  </TableCell>
+                  <TableCell numeric className="text-muted-foreground">
+                    {formatCurrency(i.unit === 'ton' ? i.pricePerTon : i.pricePerFeet)}/{UNIT_LABEL[i.unit]}
+                  </TableCell>
+                  <TableCell numeric className="font-semibold">{formatCurrency(i.total)}</TableCell>
+                  <TableCell numeric>
+                    {i.paidAmount > 0 ? (
+                      <span title={`From ${accountName(i.paidAccountId)}`}>{formatCurrency(i.paidAmount)}</span>
+                    ) : (
+                      <span className="text-muted-foreground">—</span>
+                    )}
+                  </TableCell>
+                  <TableCell numeric>
+                    <div className="flex justify-end gap-1">
+                      {canEdit && (
+                        <Button size="icon-sm" variant="ghost" aria-label={`Edit import ${i.boatName}`} onClick={() => { setEditing(i); window.scrollTo({ top: 0, behavior: 'smooth' }) }}>
+                          <Pencil />
+                        </Button>
+                      )}
+                      {canDelete && (
+                        <Button size="icon-sm" variant="ghost" className="hover:text-destructive" aria-label={`Cancel import ${i.boatName}`} onClick={() => setCancelling(i)}>
+                          <Trash2 />
+                        </Button>
+                      )}
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </Section>
+
+      <ReasonDialog
+        open={cancelling !== null}
+        onOpenChange={(open) => !open && setCancelling(null)}
+        title={cancelling ? `Cancel import from ${cancelling.boatName}?` : ''}
+        description={
+          cancelling?.paidAmount
+            ? `It leaves the import list, and its ${formatCurrency(cancelling.paidAmount)} payment is removed from the Cash & Bank Ledger. Both stay in the audit history.`
+            : 'It leaves the import list but stays in the audit history.'
+        }
+        confirmLabel="Cancel import"
+        onConfirm={async (reason) => {
+          if (!cancelling) return
+          await save(() => tradersService.removeImport(cancelling.id, reason), 'Import cancelled')
+          setCancelling(null)
+        }}
+      />
+    </div>
+  )
+}

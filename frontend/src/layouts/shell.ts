@@ -39,10 +39,10 @@ export const SHELLS: Record<ShellId, Shell> = {
   traders: {
     id: 'traders',
     title: 'BHUIYAN TRADERS',
-    subtitle: 'Cash & Bank Ledger',
+    subtitle: 'Import & Export',
     items: tradersNavigation,
     segments: tradersNavigationSegments,
-    defaultOpenGroups: ['Bhuiyan Traders'],
+    defaultOpenGroups: ['Trading', 'Finance', 'Administration'],
   },
 }
 

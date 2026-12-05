@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { MessageStrip } from '@ui5/webcomponents-react/MessageStrip'
 import { Field } from '@/components/Field'
 import { StoneMark } from '@/components/StoneMark'
@@ -17,14 +17,15 @@ import { ApiError } from '@/services/api/httpClient'
 export default function LoginPage() {
   const { login, sessionNotice } = useAuth()
   const navigate = useNavigate()
-  const location = useLocation()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
-  const from = (location.state as { from?: string } | null)?.from ?? '/dashboard'
+  // Every sign-in lands on Bhuiyan Industry's dashboard — never back on the
+  // page that bounced to /login (e.g. a Bhuiyan Traders page).
+  const AFTER_LOGIN = '/dashboard'
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -33,7 +34,7 @@ export default function LoginPage() {
 
     try {
       await login(email, password)
-      navigate(from, { replace: true })
+      navigate(AFTER_LOGIN, { replace: true })
     } catch (err) {
       setError(
         err instanceof ApiError && err.status === 429

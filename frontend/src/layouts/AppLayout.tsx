@@ -34,6 +34,19 @@ function readCollapsed(): boolean {
  */
 export function AppLayout({ shell: shellId = 'industry' }: { shell?: ShellId } = {}) {
   const shell = SHELLS[shellId]
+
+  // Each business's theme is scoped to <html data-company="…"> (see
+  // styles/traders-theme.css) so dialogs and popovers rendered outside this
+  // layout are themed too; removed on the way out so it never leaks.
+  useEffect(() => {
+    const root = document.documentElement
+    if (shell.id === 'industry') {
+      root.removeAttribute('data-company')
+      return
+    }
+    root.setAttribute('data-company', shell.id)
+    return () => root.removeAttribute('data-company')
+  }, [shell.id])
   const [navOpen, setNavOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(readCollapsed)
   const { data } = useAppData()

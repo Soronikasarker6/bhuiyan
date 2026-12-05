@@ -6,6 +6,7 @@ use App\Models\Account;
 use App\Models\AuditLog;
 use App\Models\Category;
 use App\Models\Customer;
+use App\Models\CustomerTransaction;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Services\BackupService;
@@ -40,6 +41,11 @@ class TradersLedgerTest extends TestCase
 
     private Category $rentOut;
 
+    /** Categories are per company — Traders uses its own. */
+    private Category $tradersSalesIn;
+
+    private Category $tradersRentOut;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -54,6 +60,10 @@ class TradersLedgerTest extends TestCase
 
         $this->salesIn = Category::create(['name' => 'Sales receipt', 'direction' => 'in']);
         $this->rentOut = Category::create(['name' => 'Rent', 'direction' => 'out']);
+        [$this->tradersSalesIn, $this->tradersRentOut] = app(CompanyContext::class)->run(Company::TRADERS, fn () => [
+            Category::create(['name' => 'Sales receipt', 'direction' => 'in']),
+            Category::create(['name' => 'Rent', 'direction' => 'out']),
+        ]);
 
         Sanctum::actingAs($this->admin(), [], 'sanctum');
     }
@@ -73,7 +83,9 @@ class TradersLedgerTest extends TestCase
             'details' => "{$prefix} entry",
             'account_id' => $account->id,
             'direction' => $direction,
-            'category_id' => $direction === 'in' ? $this->salesIn->id : $this->rentOut->id,
+            'category_id' => $prefix === '/traders'
+                ? ($direction === 'in' ? $this->tradersSalesIn->id : $this->tradersRentOut->id)
+                : ($direction === 'in' ? $this->salesIn->id : $this->rentOut->id),
             'amount' => $amount,
         ]);
     }
@@ -163,11 +175,11 @@ class TradersLedgerTest extends TestCase
         $industryId = $this->entry('', $this->industryCash, 'in', 1000)->json('id');
         $tradersId = $this->entry('/traders', $this->tradersCash, 'in', 2000)->json('id');
 
-        $edit = fn (Account $a) => ['date' => '2026-11-11', 'account_id' => $a->id, 'direction' => 'in', 'category_id' => $this->salesIn->id, 'amount' => 1];
+        $edit = fn (Account $a, Category $c) => ['date' => '2026-11-11', 'account_id' => $a->id, 'direction' => 'in', 'category_id' => $c->id, 'amount' => 1];
 
-        $this->putJson("/api/traders/transactions/{$industryId}", $edit($this->tradersCash))->assertNotFound();
+        $this->putJson("/api/traders/transactions/{$industryId}", $edit($this->tradersCash, $this->tradersSalesIn))->assertNotFound();
         $this->deleteJson("/api/traders/transactions/{$industryId}")->assertNotFound();
-        $this->putJson("/api/transactions/{$tradersId}", $edit($this->industryCash))->assertNotFound();
+        $this->putJson("/api/transactions/{$tradersId}", $edit($this->industryCash, $this->salesIn))->assertNotFound();
         $this->deleteJson("/api/transactions/{$tradersId}")->assertNotFound();
         $this->putJson("/api/traders/accounts/{$this->industryBank->id}", ['name' => 'Hijacked', 'kind' => 'bank'])->assertNotFound();
         $this->deleteJson("/api/accounts/{$this->tradersBank->id}")->assertNotFound();
@@ -185,7 +197,7 @@ class TradersLedgerTest extends TestCase
 
         $this->putJson("/api/traders/transactions/{$tradersId}", [
             'date' => '2026-11-12', 'account_id' => $this->tradersBank->id, 'direction' => 'in',
-            'category_id' => $this->salesIn->id, 'amount' => 2500, 'details' => 'corrected',
+            'category_id' => $this->tradersSalesIn->id, 'amount' => 2500, 'details' => 'corrected',
         ])->assertOk();
         $edited = Transaction::ofCompany(Company::TRADERS)->findOrFail($tradersId);
         $this->assertEqualsWithDelta(2500, $edited->amount, 0.01);
@@ -218,11 +230,11 @@ class TradersLedgerTest extends TestCase
 
         $this->postJson('/api/traders/transactions', [
             'date' => '2026-11-10', 'account_id' => $this->tradersCash->id, 'direction' => 'in',
-            'category_id' => $this->salesIn->id, 'amount' => 500, 'customer_id' => $customer->id,
+            'category_id' => $this->tradersSalesIn->id, 'amount' => 500, 'customer_id' => $customer->id,
         ])->assertStatus(422);
 
         $this->assertSame(0, Transaction::ofCompany(Company::TRADERS)->count());
-        $this->assertSame(0, \App\Models\CustomerTransaction::count());
+        $this->assertSame(0, CustomerTransaction::count());
     }
 
     // --------------------------------------------- Industry views stay clean

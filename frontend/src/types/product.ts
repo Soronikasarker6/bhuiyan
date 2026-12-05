@@ -16,6 +16,9 @@ export interface Product {
   unit: string
   /** Retired products vanish from entry forms but keep their history. */
   active: boolean
+  /** Bhuiyan Traders' default rates, prefilled on its forms (Industry leaves them empty). */
+  defaultPricePerTon?: number | null
+  defaultPricePerFeet?: number | null
   createdAt: string
 }
 

@@ -125,11 +125,13 @@ describe('navigation', () => {
     expect(navigationSegments.some((s) => s.type === 'group' && s.name === 'Bhuiyan Traders')).toBe(false)
   })
 
-  it("has its own sidebar with a Bhuiyan Traders section, used only in Traders' frame", () => {
+  it("has its own seven-section sidebar, used only in Traders' frame", () => {
     expect(SHELLS.traders.title).toBe('BHUIYAN TRADERS')
-    expect(SHELLS.traders.segments).toEqual([
-      { type: 'group', name: 'Bhuiyan Traders', items: [expect.objectContaining({ path: '/bhuiyan_trader', label: 'Cash & Bank Ledger' })] },
-    ])
+    expect(tradersNavigation.map((i) => i.label)).toEqual(['Dashboard', 'Import', 'Export', 'Products', 'Cash & Bank Ledger', 'Reports', 'Settings'])
+    expect(tradersNavigation.every((i) => i.path.startsWith('/bhuiyan_trader'))).toBe(true)
+    // Every Traders page is gated by a Traders permission, never an Industry one.
+    expect(tradersNavigation.every((i) => String(i.permission).startsWith('TRADERS_'))).toBe(true)
+    expect(activePath('/bhuiyan_trader/export', tradersNavigation)).toBe('/bhuiyan_trader/export')
     expect(activePath('/bhuiyan_trader', tradersNavigation)).toBe('/bhuiyan_trader')
     // Industry's frame is unchanged.
     expect(SHELLS.industry.segments).toBe(navigationSegments)

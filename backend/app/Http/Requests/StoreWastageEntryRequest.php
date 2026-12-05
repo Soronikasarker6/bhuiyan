@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use App\Support\CompanyRules;
 
 class StoreWastageEntryRequest extends FormRequest
 {
@@ -15,7 +16,7 @@ class StoreWastageEntryRequest extends FormRequest
     {
         return [
             'date' => ['required', 'date', 'before_or_equal:today'],
-            'product_id' => ['required', 'exists:products,id'],
+            'product_id' => ['required', CompanyRules::exists('products')],
             'quantity_kg' => ['required', 'numeric', 'gt:0'],
             'reason' => ['nullable', 'string', 'max:200'],
         ];
