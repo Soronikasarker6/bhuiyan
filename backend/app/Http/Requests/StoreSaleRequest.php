@@ -20,7 +20,7 @@ class StoreSaleRequest extends FormRequest
 
         return [
             'date' => ['required', 'date', 'before_or_equal:today'],
-            'customer_id' => ['required', 'exists:customers,id'],
+            'customer_id' => ['required', CompanyRules::exists('customers')],
             'sale_type' => ['nullable', Rule::in(Sale::TYPES)],
             'truck_no' => ['nullable', 'string', 'max:40'],
             'notes' => ['nullable', 'string', 'max:500'],
@@ -32,7 +32,7 @@ class StoreSaleRequest extends FormRequest
             // Raw material sale: one material, its net weight as entered at
             // billing, one rate. The line is built server-side from these
             // (see SalesService::withRawMaterialLine).
-            'product_id' => ['required', 'exists:products,id'],
+            'product_id' => ['required', CompanyRules::exists('products')],
             'net_weight_kg' => ['required', 'numeric', 'gt:0'],
             'rate_per_ton' => ['required', 'numeric', 'gt:0'],
             // Optional weighbridge readings — stored as a record only. The
@@ -42,7 +42,7 @@ class StoreSaleRequest extends FormRequest
             'tare_weight_kg' => ['nullable', 'numeric', 'gte:0'],
         ] : [
             'items' => ['required', 'array', 'min:1'],
-            'items.*.product_id' => ['required', 'exists:products,id'],
+            'items.*.product_id' => ['required', CompanyRules::exists('products')],
             'items.*.mesh_size_id' => ['required', 'exists:mesh_sizes,id'],
             'items.*.bags' => ['required', 'integer', 'gt:0'],
             'items.*.rate_per_ton' => ['required', 'numeric', 'gt:0'],

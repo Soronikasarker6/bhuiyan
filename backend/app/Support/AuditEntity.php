@@ -54,6 +54,13 @@ class AuditEntity
 
     public const SYSTEM = 'System';
 
+    /** Bhuiyan Traders' own records. */
+    public const TRADER_IMPORT = 'TraderImport';
+
+    public const TRADER_EXPORT = 'TraderExport';
+
+    public const TRADER_PRODUCT = 'TraderProduct';
+
     /** entity_type => the module label the Audit History screen shows. */
     public const MODULES = [
         self::CASH_TRANSACTION => 'Cash & Bank Ledger',
@@ -75,6 +82,9 @@ class AuditEntity
         self::CATEGORY => 'Settings — Categories',
         self::AUTH => 'Authentication',
         self::SYSTEM => 'System',
+        self::TRADER_IMPORT => 'Bhuiyan Traders — Import',
+        self::TRADER_EXPORT => 'Bhuiyan Traders — Export',
+        self::TRADER_PRODUCT => 'Bhuiyan Traders — Products',
     ];
 
     public static function moduleFor(string $entityType): string

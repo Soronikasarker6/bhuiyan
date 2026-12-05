@@ -23,6 +23,9 @@ use App\Http\Controllers\Api\RoleController;
 use App\Http\Controllers\Api\SaleController;
 use App\Http\Controllers\Api\ShipmentController;
 use App\Http\Controllers\Api\ShipmentCycleController;
+use App\Http\Controllers\Api\TraderExportController;
+use App\Http\Controllers\Api\TraderImportController;
+use App\Http\Controllers\Api\TradersController;
 use App\Http\Controllers\Api\TradersLedgerController;
 use App\Http\Controllers\Api\TransactionController;
 use App\Http\Controllers\Api\UnitOfMeasureController;
@@ -40,13 +43,17 @@ Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:lo
 // `company-profile` route below is untouched — this is a second, public
 // door onto the exact same `CompanyProfile::current()` record, not a
 // duplicate of it.
-Route::get('/public/company-profile', [CompanyProfileController::class, 'show']);
-Route::get('/public/company-logo', [CompanyProfileController::class, 'logo']);
+Route::get('/public/company-profile', [CompanyProfileController::class, 'show'])->middleware('company:industry');
+Route::get('/public/company-logo', [CompanyProfileController::class, 'logo'])->middleware('company:industry');
+Route::get('/public/traders/company-logo', [CompanyProfileController::class, 'logo'])->middleware('company:traders');
 
 // Every route in here is held to the sign-in session policy (8-hour absolute
 // lifetime, 60-minute idle timeout — config/auth.php `session`) by
 // SessionPolicy, which Sanctum consults for every bearer token.
-Route::middleware('auth:sanctum')->group(function () {
+// `company:industry` — every route in here works on Bhuiyan Industry's books,
+// stated explicitly rather than assumed (see CompanyContext). The Bhuiyan
+// Traders group further down switches to `company:traders` for its prefix.
+Route::middleware(['auth:sanctum', 'company:industry'])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/me', [AuthController::class, 'me']);
     Route::post('/session/keep-alive', [AuthController::class, 'keepAlive']);
@@ -194,28 +201,76 @@ Route::middleware('auth:sanctum')->group(function () {
         ->middlewareFor('destroy', 'permission:'.P::LEDGER_DELETE);
 
     // ------------------------------------------------- Bhuiyan Traders
-    // Bhuiyan Traders' own Cash & Bank Ledger. The same controllers and the
-    // same permissions as Bhuiyan Industry's ledger, but `company:traders`
-    // scopes every account and transaction query to Traders' books — an
-    // Industry id is a 404 here, and a Traders id is a 404 on the routes
-    // above. Customer payments, monthly closing and P&L stay Industry-only.
+    // A separate business sharing only users and sign-in. `company:traders`
+    // scopes every company-scoped model to Traders' books (an Industry id is
+    // a 404 here and vice versa), and TRADERS_* permissions — never Industry
+    // ones — gate each route.
     Route::middleware('company:traders')->prefix('traders')->name('traders.')->group(function () {
+        Route::get('bootstrap', [TradersController::class, 'bootstrap'])
+            ->middleware('permission:'.P::TRADERS_DASHBOARD_VIEW);
         Route::get('ledger-data', [TradersLedgerController::class, 'index'])
-            ->middleware('permission:'.P::LEDGER_VIEW);
+            ->middleware('permission:'.P::TRADERS_LEDGER_VIEW);
+
+        // Settings: company profile, units/pricing, PDF preferences.
+        Route::get('settings', [TradersController::class, 'settings'])
+            ->middleware('permission:'.P::TRADERS_DASHBOARD_VIEW);
+        Route::put('settings', [TradersController::class, 'updateSettings'])
+            ->middleware('permission:'.P::TRADERS_SETTINGS_EDIT);
+        Route::get('company-profile', [CompanyProfileController::class, 'show'])
+            ->middleware('permission:'.P::TRADERS_DASHBOARD_VIEW);
+        Route::post('company-profile', [CompanyProfileController::class, 'update'])
+            ->middleware('permission:'.P::TRADERS_SETTINGS_EDIT);
+
+        // Products: add, edit, activate/deactivate (no delete — history refers to them).
+        Route::apiResource('products', ProductController::class)->only(['index', 'store', 'update'])
+            ->middlewareFor('index', 'permission:'.P::TRADERS_DASHBOARD_VIEW)
+            ->middlewareFor(['store', 'update'], 'permission:'.P::TRADERS_SETTINGS_EDIT);
+
+        Route::apiResource('categories', CategoryController::class)->except('show')
+            ->middlewareFor('index', 'permission:'.P::TRADERS_DASHBOARD_VIEW)
+            ->middlewareFor(['store', 'update', 'destroy'], 'permission:'.P::TRADERS_SETTINGS_EDIT);
+
+        // Customers: added from the export form as well as from Settings.
+        Route::apiResource('customers', CustomerController::class)->except('show')
+            ->middlewareFor('index', 'permission:'.P::TRADERS_DASHBOARD_VIEW)
+            ->middlewareFor('store', 'permission:'.P::TRADERS_EXPORT_CREATE.'|'.P::TRADERS_SETTINGS_EDIT)
+            ->middlewareFor(['update', 'destroy'], 'permission:'.P::TRADERS_SETTINGS_EDIT);
+        Route::get('customers/{customer}/ledger', [CustomerController::class, 'ledger'])
+            ->middleware('permission:'.P::TRADERS_EXPORT_VIEW);
+        Route::post('customers/{customer}/payments', [CustomerController::class, 'payments'])
+            ->middleware('permission:'.P::TRADERS_EXPORT_CREATE);
+        Route::put('customers/{customer}/payments/{transaction}', [CustomerController::class, 'updatePayment'])
+            ->middleware('permission:'.P::TRADERS_EXPORT_EDIT);
+        Route::delete('customers/{customer}/payments/{transaction}', [CustomerController::class, 'destroyPayment'])
+            ->middleware('permission:'.P::TRADERS_EXPORT_DELETE);
+
+        // Import (boat loads) and Export (sales invoices).
+        Route::apiResource('imports', TraderImportController::class)->except('show')
+            ->middlewareFor('index', 'permission:'.P::TRADERS_IMPORT_VIEW)
+            ->middlewareFor('store', 'permission:'.P::TRADERS_IMPORT_CREATE)
+            ->middlewareFor('update', 'permission:'.P::TRADERS_IMPORT_EDIT)
+            ->middlewareFor('destroy', 'permission:'.P::TRADERS_IMPORT_DELETE);
+        Route::get('exports/next-invoice-no', [TraderExportController::class, 'nextInvoiceNo'])
+            ->middleware('permission:'.P::TRADERS_EXPORT_CREATE);
+        Route::apiResource('exports', TraderExportController::class)->except('show')
+            ->middlewareFor('index', 'permission:'.P::TRADERS_EXPORT_VIEW)
+            ->middlewareFor('store', 'permission:'.P::TRADERS_EXPORT_CREATE)
+            ->middlewareFor('update', 'permission:'.P::TRADERS_EXPORT_EDIT)
+            ->middlewareFor('destroy', 'permission:'.P::TRADERS_EXPORT_DELETE);
 
         Route::apiResource('accounts', AccountController::class)->except('show')
-            ->middlewareFor('index', 'permission:'.P::SETTINGS_VIEW)
-            ->middlewareFor(['store', 'update', 'destroy'], 'permission:'.P::SETTINGS_EDIT);
+            ->middlewareFor('index', 'permission:'.P::TRADERS_LEDGER_VIEW)
+            ->middlewareFor(['store', 'update', 'destroy'], 'permission:'.P::TRADERS_SETTINGS_EDIT);
 
         Route::post('transactions/transfer', [TransactionController::class, 'transfer'])
-            ->middleware('permission:'.P::LEDGER_CREATE);
+            ->middleware('permission:'.P::TRADERS_LEDGER_CREATE);
         Route::post('transactions/{transaction}/restore', [TransactionController::class, 'restore'])
-            ->middleware('permission:'.P::LEDGER_EDIT);
+            ->middleware('permission:'.P::TRADERS_LEDGER_EDIT);
         Route::apiResource('transactions', TransactionController::class)->only(['index', 'store', 'update', 'destroy'])
-            ->middlewareFor('index', 'permission:'.P::LEDGER_VIEW)
-            ->middlewareFor('store', 'permission:'.P::LEDGER_CREATE)
-            ->middlewareFor('update', 'permission:'.P::LEDGER_EDIT)
-            ->middlewareFor('destroy', 'permission:'.P::LEDGER_DELETE);
+            ->middlewareFor('index', 'permission:'.P::TRADERS_LEDGER_VIEW)
+            ->middlewareFor('store', 'permission:'.P::TRADERS_LEDGER_CREATE)
+            ->middlewareFor('update', 'permission:'.P::TRADERS_LEDGER_EDIT)
+            ->middlewareFor('destroy', 'permission:'.P::TRADERS_LEDGER_DELETE);
     });
 
     Route::apiResource('ledger-closings', LedgerClosingController::class)->only(['index', 'store', 'destroy'])

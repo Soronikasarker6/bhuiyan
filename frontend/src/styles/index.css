@@ -8,6 +8,9 @@
 /* The shell's own surfaces — the sidebar rail and the top bar. */
 @import './stone-shell.css';
 
+/* Bhuiyan Traders' Red + Dark theme — scoped to html[data-company="traders"] only. */
+@import './traders-theme.css';
+
 /* Print gets its own plain-document layout, deliberately outside the theme. */
 @import './print.css';
 

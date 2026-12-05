@@ -2,19 +2,20 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToCompany;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Product extends Model
 {
-    use HasFactory;
+    use BelongsToCompany, HasFactory;
 
-    protected $fillable = ['name', 'code', 'description', 'unit', 'active'];
+    protected $fillable = ['name', 'code', 'description', 'unit', 'active', 'default_price_per_ton', 'default_price_per_feet'];
 
     protected function casts(): array
     {
-        return ['active' => 'boolean'];
+        return ['active' => 'boolean', 'default_price_per_ton' => 'float', 'default_price_per_feet' => 'float'];
     }
 
     public function imports(): HasMany

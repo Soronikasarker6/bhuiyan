@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Exceptions\BusinessRuleException;
+use App\Support\CompanyRules;
 use App\Http\Controllers\Controller;
 use App\Services\LedgerService;
 use Illuminate\Http\Request;
@@ -22,7 +23,7 @@ class CompanyCostSelectionController extends Controller
     {
         $data = $request->validate([
             'month_key' => ['required', 'regex:/^\d{4}-\d{2}$/'],
-            'category_id' => ['required', 'exists:categories,id'],
+            'category_id' => ['required', CompanyRules::exists('categories')],
             'selected' => ['required', 'boolean'],
         ]);
 
@@ -48,7 +49,7 @@ class CompanyCostSelectionController extends Controller
         $data = $request->validate([
             'month_key' => ['required', 'regex:/^\d{4}-\d{2}$/'],
             'category_ids' => ['array'],
-            'category_ids.*' => ['integer', 'exists:categories,id'],
+            'category_ids.*' => ['integer', CompanyRules::exists('categories')],
         ]);
 
         try {

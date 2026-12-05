@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Support\CompanyRules;
 use App\Models\Product;
 use App\Services\InventoryService;
 use Illuminate\Http\Request;
@@ -33,7 +34,7 @@ class RawMaterialController extends Controller
     public function report(Request $request)
     {
         $data = $request->validate([
-            'product_id' => ['nullable', 'exists:products,id'],
+            'product_id' => ['nullable', CompanyRules::exists('products')],
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date', 'after_or_equal:from'],
         ]);

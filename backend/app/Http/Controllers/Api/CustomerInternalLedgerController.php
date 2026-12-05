@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Exceptions\BusinessRuleException;
+use App\Support\CompanyRules;
 use App\Http\Controllers\Controller;
 use App\Models\Customer;
 use App\Models\CustomerInternalLedgerEntry;
@@ -34,7 +35,7 @@ class CustomerInternalLedgerController extends Controller
     public function index(Request $request)
     {
         $filters = $request->validate([
-            'customer_id' => ['nullable', 'exists:customers,id'],
+            'customer_id' => ['nullable', CompanyRules::exists('customers')],
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date'],
             'type' => ['nullable', 'in:debit,credit'],
@@ -115,7 +116,7 @@ class CustomerInternalLedgerController extends Controller
     private function validateEntry(Request $request): array
     {
         return $request->validate([
-            'customer_id' => ['required', 'exists:customers,id'],
+            'customer_id' => ['required', CompanyRules::exists('customers')],
             'date' => ['required', 'date'],
             'details' => ['required', 'string', 'max:255'],
             'reference' => ['nullable', 'string', 'max:80'],

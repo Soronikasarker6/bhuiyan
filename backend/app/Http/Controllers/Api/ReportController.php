@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Support\CompanyRules;
 use App\Models\Customer;
 use App\Models\CustomerTransaction;
 use App\Models\ProductionEntry;
@@ -107,7 +108,7 @@ class ReportController extends Controller
     public function inventory(Request $request)
     {
         $data = $request->validate([
-            'product_id' => ['nullable', 'exists:products,id'],
+            'product_id' => ['nullable', CompanyRules::exists('products')],
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date', 'after_or_equal:from'],
         ]);
