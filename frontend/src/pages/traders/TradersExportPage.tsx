@@ -116,13 +116,6 @@ export default function TradersExportPage() {
           feetPerTon={data.settings.feetPerTon}
           defaultUnit={data.settings.defaultUnit}
           onCancelEdit={() => setEditing(null)}
-          onCreateCustomer={async (name, phone) => {
-            let created = null as Awaited<ReturnType<typeof tradersService.createCustomer>> | null
-            const ok = await save(async () => {
-              created = await tradersService.createCustomer({ name, phone: phone || undefined })
-            }, `${name} added`)
-            return ok ? created : null
-          }}
           onSubmit={async (input) => {
             const ok = editing
               ? await save(() => tradersService.updateExport(editing.id, input), `Invoice ${editing.invoiceNo} corrected`)

@@ -266,6 +266,13 @@ export const tradersNavigation: NavItem[] = [
     permission: PERMISSIONS.TRADERS_EXPORT_VIEW,
   },
   {
+    label: 'Customers',
+    path: '/bhuiyan_trader/customers',
+    icon: Users,
+    hint: 'Every customer and what they owe',
+    permission: PERMISSIONS.TRADERS_EXPORT_VIEW,
+  },
+  {
     label: 'Products',
     path: '/bhuiyan_trader/products',
     icon: Package,
@@ -291,7 +298,7 @@ export const tradersNavigation: NavItem[] = [
     label: 'Settings',
     path: '/bhuiyan_trader/settings',
     icon: Settings,
-    hint: 'Company, units, products, customers, accounts',
+    hint: 'Company, units, accounts, categories',
     group: 'Administration',
     permission: PERMISSIONS.TRADERS_SETTINGS_VIEW,
   },
