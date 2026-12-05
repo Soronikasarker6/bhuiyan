@@ -30,7 +30,7 @@ export default function TradersSettingsPage() {
 
   usePageHeader({
     title: 'Settings',
-    description: 'Bhuiyan Traders’ company details, units and pricing, accounts and categories — separate from Bhuiyan Industry’s settings.',
+    description: 'Bhuiyan Traders’ company details, units and pricing, accounts and categories.',
   })
 
   if (loading) return <PageSkeleton />

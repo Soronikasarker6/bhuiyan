@@ -15,7 +15,7 @@ import { billedQuantity, quantityTotals, UNIT_LABEL } from '@/utils/tonFeet'
 
 export interface ReportOptions {
   rangeLabel: string
-  brand: { name: string; tagline?: string }
+  brand: PrintPayload['brand'] & object
   footnote?: string
 }
 

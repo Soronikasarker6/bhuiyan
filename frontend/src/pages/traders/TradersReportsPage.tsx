@@ -36,7 +36,7 @@ export default function TradersReportsPage() {
   const [to, setTo] = useState(todayISO())
 
   const rangeLabel = from || to ? `${from ? formatDate(from) : 'Beginning'} – ${to ? formatDate(to) : 'Today'}` : 'All dates'
-  const brand = { name: data.profile.name, tagline: data.profile.tagline }
+  const brand = data.profile
   const footnote = data.settings.pdfFooterNote
   const opts = { rangeLabel, brand, footnote }
 
