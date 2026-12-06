@@ -1,4 +1,4 @@
-import companySeal from '../../assets/company-seal.png'
+import companySeal from '../../assets/company-seal.webp'
 
 /**
  * The company seal stamped faintly behind every printed document.

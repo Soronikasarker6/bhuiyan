@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useAuth } from '@/hooks/useAuth'
 import { ApiError } from '@/services/api/httpClient'
-import tradersLogo from '@/assets/traders-logo.png'
+import tradersLogo from '@/assets/traders-logo.webp'
 
 /**
  * The only route that exists outside `AppLayout` in the backend-connected
