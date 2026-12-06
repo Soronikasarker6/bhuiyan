@@ -132,7 +132,7 @@ describe('navigation', () => {
     // Every Traders page is gated by a Traders permission, never an Industry one.
     expect(tradersNavigation.every((i) => String(i.permission).startsWith('TRADERS_'))).toBe(true)
     expect(activePath('/bhuiyantraders/export', tradersNavigation)).toBe('/bhuiyantraders/export')
-    expect(activePath('/bhuiyantraders', tradersNavigation)).toBe('/bhuiyantraders')
+    expect(activePath('/bhuiyantraders/dashboard', tradersNavigation)).toBe('/bhuiyantraders/dashboard')
     // Industry's frame is unchanged.
     expect(SHELLS.industry.segments).toBe(navigationSegments)
   })

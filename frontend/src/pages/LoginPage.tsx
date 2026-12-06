@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { MessageStrip } from '@ui5/webcomponents-react/MessageStrip'
@@ -8,13 +8,26 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useAuth } from '@/hooks/useAuth'
 import { ApiError } from '@/services/api/httpClient'
+import tradersLogo from '@/assets/traders-logo.png'
 
 /**
  * The only route that exists outside `AppLayout` in the backend-connected
  * build — see `src/router/AppRouter.tsx`. The offline single-file build
  * never renders this at all (there is no backend to sign in to).
  */
-export default function LoginPage() {
+/**
+ * `afterLogin`: where a successful sign-in goes. Default is Bhuiyan Industry's
+ * dashboard; /bhuiyantraders passes Traders' dashboard.
+ */
+export default function LoginPage({ afterLogin = '/dashboard', traders = false }: { afterLogin?: string; traders?: boolean } = {}) {
+  // Bhuiyan Traders' sign-in uses Traders' logo, name and red theme.
+  useEffect(() => {
+    if (!traders) return
+    const root = document.documentElement
+    root.setAttribute('data-company', 'traders')
+    return () => root.removeAttribute('data-company')
+  }, [traders])
+
   const { login, sessionNotice } = useAuth()
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
@@ -23,9 +36,9 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
-  // Every sign-in lands on Bhuiyan Industry's dashboard — never back on the
-  // page that bounced to /login (e.g. a Bhuiyan Traders page).
-  const AFTER_LOGIN = '/dashboard'
+  // A sign-in never returns to the page that bounced here: /login lands on
+  // Industry's dashboard, /bhuiyantraders on Traders' dashboard.
+  const AFTER_LOGIN = afterLogin
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -50,8 +63,12 @@ export default function LoginPage() {
     <div className="grid min-h-screen place-items-center bg-secondary/40 px-4">
       <div className="w-full max-w-sm rounded-xl border border-border bg-card p-6 shadow-pop">
         <div className="mb-5 text-center">
-          <StoneMark className="mx-auto block h-16 w-16" />
-          <h1 className="mt-3 font-display text-lg font-semibold">BHUIYAN INDUSTRY</h1>
+          {traders ? (
+            <img src={tradersLogo} alt="Bhuiyan Traders logo" className="mx-auto block h-24 w-24 object-contain" />
+          ) : (
+            <StoneMark className="mx-auto block h-16 w-16" />
+          )}
+          <h1 className="mt-3 font-display text-lg font-semibold">{traders ? 'BHUIYAN TRADERS' : 'BHUIYAN INDUSTRY'}</h1>
           <p className="mt-0.5 text-xs text-muted-foreground">Sign in to continue</p>
         </div>
 

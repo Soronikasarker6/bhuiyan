@@ -3,6 +3,7 @@ import { formatDateTime, todayISO, formatDateLong } from '@/utils/format'
 import { useCompanyProfile } from '@/hooks/useCompanyProfile'
 import type { CompanyProfile } from '@/types'
 import { PrintWatermark } from './PrintWatermark'
+import tradersLogo from '@/assets/traders-logo.png'
 import companySeal from '../../assets/company-seal.png'
 import { paginate, type PageSpec } from './paginate'
 
@@ -258,7 +259,7 @@ function PrintSheet({ payload }: { payload: PrintPayload }) {
         <section key={index} className="print-page">
           {/* The company seal, centred behind this page's content — Bhuiyan
               Industry's, so not on a document printed under another brand. */}
-          {!payload.brand && <PrintWatermark />}
+          {payload.brand ? <PrintWatermark src={tradersLogo} /> : <PrintWatermark />}
           <div className="print-sheet-content">
             {page.top && (
               <div className="print-part">

@@ -164,6 +164,9 @@ export function AppRouter() {
       <Routes>
         <Route path="/" element={<Lazy><LandingPage /></Lazy>} />
         <Route path="/login" element={<Lazy><LoginPage /></Lazy>} />
+        {/* Bhuiyan Traders' sign-in: same accounts and passwords, lands on Traders' dashboard. */}
+        <Route path="/bhuiyantraders" element={<Navigate to="/bhuiyantraders/login" replace />} />
+        <Route path="/bhuiyantraders/login" element={<Lazy><LoginPage afterLogin="/bhuiyantraders/dashboard" traders /></Lazy>} />
         <Route element={<RequireAuth />}>
           {appRoutes}
           {/* Bhuiyan Traders — the same app frame, but with Traders' own
@@ -178,7 +181,7 @@ export function AppRouter() {
               </TradersDataProvider>
             }
           >
-            <Route path="/bhuiyantraders" element={<Page permission={PERMISSIONS.TRADERS_DASHBOARD_VIEW}><TradersDashboardPage /></Page>} />
+            <Route path="/bhuiyantraders/dashboard" element={<Page permission={PERMISSIONS.TRADERS_DASHBOARD_VIEW}><TradersDashboardPage /></Page>} />
             <Route path="/bhuiyantraders/import" element={<Page permission={PERMISSIONS.TRADERS_IMPORT_VIEW}><TradersImportPage /></Page>} />
             <Route path="/bhuiyantraders/export" element={<Page permission={PERMISSIONS.TRADERS_EXPORT_VIEW}><TradersExportPage /></Page>} />
             <Route path="/bhuiyantraders/customers" element={<Page permission={PERMISSIONS.TRADERS_EXPORT_VIEW}><TradersCustomersPage /></Page>} />

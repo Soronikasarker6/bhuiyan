@@ -1,5 +1,6 @@
 import { Link, useLocation } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, Store, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, X } from 'lucide-react'
+import tradersLogo from '@/assets/traders-logo.png'
 import { cn } from '@/utils/cn'
 import { activePath, type NavItem } from '@/router/navigation'
 import { useShell } from './shell'
@@ -193,9 +194,7 @@ function Wordmark({
   // Bhuiyan Industry's seal is Industry's own mark — Traders shows its own badge.
   const badge =
     shell.id === 'traders' ? (
-      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-brass-400/20 text-brass-200">
-        <Store className="h-4 w-4" aria-hidden />
-      </span>
+      <img src={tradersLogo} alt="Bhuiyan Traders" className="h-8 w-8 shrink-0 rounded-full bg-white object-contain" />
     ) : (
       <StoneMark className="h-8 w-8" />
     )

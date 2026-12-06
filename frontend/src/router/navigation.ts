@@ -245,7 +245,7 @@ export function groupContaining(pathname: string): string | null {
 export const tradersNavigation: NavItem[] = [
   {
     label: 'Dashboard',
-    path: '/bhuiyantraders',
+    path: '/bhuiyantraders/dashboard',
     icon: LayoutDashboard,
     hint: 'Imports, sales and balances at a glance',
     permission: PERMISSIONS.TRADERS_DASHBOARD_VIEW,
