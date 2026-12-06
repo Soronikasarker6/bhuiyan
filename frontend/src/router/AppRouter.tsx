@@ -166,7 +166,6 @@ export function AppRouter() {
         <Route path="/login" element={<Lazy><LoginPage /></Lazy>} />
         {/* Bhuiyan Traders' sign-in: same accounts and passwords, lands on Traders' dashboard. */}
         <Route path="/bhuiyantraders" element={<Lazy><LoginPage afterLogin="/bhuiyantraders/dashboard" traders /></Lazy>} />
-        <Route path="/bhuiyantraders/login" element={<Lazy><LoginPage afterLogin="/bhuiyantraders/dashboard" traders /></Lazy>} />
         <Route element={<RequireAuth />}>
           {appRoutes}
           {/* Bhuiyan Traders — the same app frame, but with Traders' own

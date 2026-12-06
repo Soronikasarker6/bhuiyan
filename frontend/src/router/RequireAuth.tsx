@@ -31,7 +31,7 @@ export function RequireAuth({ permission }: { permission?: string }) {
 
   if (!user) {
     // Signed out on a Traders page → Traders' own sign-in, which returns to Traders.
-    const loginPath = location.pathname.startsWith('/bhuiyantraders') ? '/bhuiyantraders/login' : '/login'
+    const loginPath = location.pathname.startsWith('/bhuiyantraders') ? '/bhuiyantraders' : '/login'
     return <Navigate to={loginPath} replace state={{ from: location.pathname }} />
   }
 
