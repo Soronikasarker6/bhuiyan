@@ -10,6 +10,8 @@ import { Badge } from '@/components/ui/misc'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { AccountsPanel } from '@/features/ledger/AccountsPanel'
+import { TradersRolesPanel } from '@/features/traders/TradersRolesPanel'
+import { TradersUsersPanel } from '@/features/traders/TradersUsersPanel'
 import { useTradersData, useTradersLedgerSource } from '@/features/traders/TradersData'
 import { usePageHeader } from '@/hooks/usePageHeader'
 import { usePermission } from '@/hooks/useAuth'
@@ -42,10 +44,14 @@ export default function TradersSettingsPage() {
         <TabsTrigger value="company">Company</TabsTrigger>
         <TabsTrigger value="accounts">Accounts</TabsTrigger>
         <TabsTrigger value="categories">Categories</TabsTrigger>
+        <TabsTrigger value="users">Users</TabsTrigger>
+        <TabsTrigger value="roles">Roles</TabsTrigger>
       </TabsList>
       <TabsContent value="units"><UnitsPanel canEdit={canEdit} /></TabsContent>
       <TabsContent value="company"><CompanyPanel canEdit={canEdit} /></TabsContent>
       <TabsContent value="accounts"><AccountsTab canEdit={canEdit} /></TabsContent>
+      <TabsContent value="users"><TradersUsersPanel canEdit={canEdit} /></TabsContent>
+      <TabsContent value="roles"><TradersRolesPanel canEdit={canEdit} /></TabsContent>
       <TabsContent value="categories"><CategoriesPanel canEdit={canEdit} /></TabsContent>
     </Tabs>
   )

@@ -19,12 +19,15 @@ class AuthController extends Controller
 
     public function login(Request $request)
     {
+        // /login signs in to Bhuiyan Industry, /traders/login to Bhuiyan Traders (route default).
+        $business = $request->route('business') ?? 'industry';
+
         $credentials = $request->validate([
             'email' => ['required', 'email'],
             'password' => ['required', 'string'],
         ]);
 
-        if (! Auth::attempt($credentials)) {
+        if (! Auth::attempt($credentials + ['business' => $business])) {
             $this->recordFailedLogin($credentials['email'], 'invalid_credentials');
 
             throw ValidationException::withMessages([
@@ -47,7 +50,7 @@ class AuthController extends Controller
         // A brand-new random token per sign-in — the client never supplies
         // one beforehand, so there is no session to fixate — stamped with the
         // absolute expiry SessionPolicy enforces on every later request.
-        $newToken = $user->createToken('bhuiyan-industry', ['*'], $this->sessions->newTokenExpiry());
+        $newToken = $user->createToken($business === 'traders' ? 'bhuiyan-traders' : 'bhuiyan-industry', ['*'], $this->sessions->newTokenExpiry());
         $token = $newToken->plainTextToken;
 
         // `actor` is passed explicitly here (the only place it is): a token

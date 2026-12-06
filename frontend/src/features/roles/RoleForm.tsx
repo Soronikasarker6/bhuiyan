@@ -19,11 +19,20 @@ export function RoleForm({
   onOpenChange,
   editing,
   onSubmit,
+  groups = PERMISSION_GROUPS,
+  nameLocked = false,
+  note,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   editing?: Role | null
   onSubmit: (values: { name: string; permissions: string[] }) => void
+  /** Which permission groups to offer — Bhuiyan Traders shows only its own. Default: all. */
+  groups?: typeof PERMISSION_GROUPS
+  /** The name can't be changed here (e.g. a shared role edited from Traders). */
+  nameLocked?: boolean
+  /** A line shown above the checklist. */
+  note?: string
 }) {
   const [name, setName] = useState('')
   const [selected, setSelected] = useState<Set<string>>(new Set())
@@ -84,15 +93,16 @@ export function RoleForm({
             placeholder="Manager"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            disabled={isAdmin}
+            disabled={isAdmin || nameLocked}
             autoFocus
           />
         </Field>
 
         <div>
           <p className="mb-1.5 text-[0.8125rem] font-medium text-foreground/90">Permissions</p>
+          {note && <p className="mb-1.5 text-2xs text-muted-foreground">{note}</p>}
           <div className="max-h-[min(22rem,calc(100dvh_-_16rem))] space-y-3 overflow-y-auto rounded-lg border border-border p-3">
-            {PERMISSION_GROUPS.map((group) => {
+            {groups.map((group) => {
               const allChecked = group.permissions.every((p) => selected.has(p))
               return (
                 <div key={group.label}>

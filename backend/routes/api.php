@@ -35,6 +35,8 @@ use App\Support\Permissions as P;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
+// Bhuiyan Traders' own sign-in: only Traders accounts (users.business = traders).
+Route::post('/traders/login', [AuthController::class, 'login'])->middleware('throttle:login')->defaults('business', 'traders');
 
 // Unauthenticated on purpose — the public landing page's Contact section
 // reads this. Every field CompanyProfile carries (name, tagline, owner,
@@ -53,7 +55,7 @@ Route::get('/public/traders/company-logo', [CompanyProfileController::class, 'lo
 // `company:industry` — every route in here works on Bhuiyan Industry's books,
 // stated explicitly rather than assumed (see CompanyContext). The Bhuiyan
 // Traders group further down switches to `company:traders` for its prefix.
-Route::middleware(['auth:sanctum', 'company:industry'])->group(function () {
+Route::middleware(['auth:sanctum', 'company:industry', 'account'])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/me', [AuthController::class, 'me']);
     Route::post('/session/keep-alive', [AuthController::class, 'keepAlive']);
@@ -206,6 +208,19 @@ Route::middleware(['auth:sanctum', 'company:industry'])->group(function () {
     // a 404 here and vice versa), and TRADERS_* permissions — never Industry
     // ones — gate each route.
     Route::middleware('company:traders')->prefix('traders')->name('traders.')->group(function () {
+        // Traders' own user accounts (separate from Industry's): Settings → Users.
+        Route::get('users', [UserController::class, 'index'])->middleware('permission:'.P::TRADERS_SETTINGS_VIEW);
+        // Traders' Roles tab: shared roles (Traders permissions only) plus Traders-only roles.
+        Route::get('roles', [RoleController::class, 'index'])->middleware('permission:'.P::TRADERS_SETTINGS_VIEW);
+        Route::post('roles', [RoleController::class, 'store'])->middleware('permission:'.P::TRADERS_SETTINGS_EDIT);
+        Route::put('roles/{role}', [RoleController::class, 'update'])->middleware('permission:'.P::TRADERS_SETTINGS_EDIT);
+        Route::delete('roles/{role}', [RoleController::class, 'destroy'])->middleware('permission:'.P::TRADERS_SETTINGS_EDIT);
+        Route::post('users', [UserController::class, 'store'])->middleware('permission:'.P::TRADERS_SETTINGS_EDIT);
+        Route::put('users/{user}', [UserController::class, 'update'])->middleware('permission:'.P::TRADERS_SETTINGS_EDIT);
+        Route::delete('users/{user}', [UserController::class, 'destroy'])->middleware('permission:'.P::TRADERS_SETTINGS_EDIT);
+        Route::post('users/{user}/toggle-active', [UserController::class, 'toggleActive'])->middleware('permission:'.P::TRADERS_SETTINGS_EDIT);
+        Route::post('users/{user}/reset-password', [UserController::class, 'resetPassword'])->middleware('permission:'.P::TRADERS_SETTINGS_EDIT);
+
         Route::get('bootstrap', [TradersController::class, 'bootstrap'])
             ->middleware('permission:'.P::TRADERS_DASHBOARD_VIEW);
         Route::get('ledger-data', [TradersLedgerController::class, 'index'])

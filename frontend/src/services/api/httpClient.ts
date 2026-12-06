@@ -11,15 +11,25 @@
 import type { SessionEndReason } from '@/constants/session'
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000/api'
-const TOKEN_KEY = 'bhuiyan.auth-token'
+/**
+ * Bhuiyan Industry and Bhuiyan Traders have separate accounts, so each keeps
+ * its own sign-in in this browser: pages under /bhuiyantraders use the
+ * `bhuiyan.traders.*` keys, every other page the original `bhuiyan.*` ones.
+ * Signing in or out of one never touches the other.
+ */
+export function isTradersArea(): boolean {
+  return typeof window !== 'undefined' && window.location.pathname.includes('/bhuiyantraders')
+}
+const key = (name: string) => (isTradersArea() ? `bhuiyan.traders.${name}` : `bhuiyan.${name}`)
+const tokenKey = () => key('auth-token')
 /** When the current sign-in runs out, as last reported by the backend — see `recordSession`. */
-const SESSION_KEY = 'bhuiyan.auth-session'
+const sessionKey = () => key('auth-session')
 /** Why the last sign-in ended, so other open tabs can say the same thing. */
-const ENDED_KEY = 'bhuiyan.auth-ended'
+const endedKey = () => key('auth-ended')
 
 export function getToken(): string | null {
   try {
-    return window.localStorage.getItem(TOKEN_KEY)
+    return window.localStorage.getItem(tokenKey())
   } catch {
     return null
   }
@@ -38,11 +48,11 @@ export function setToken(token: string | null): void {
 
   try {
     if (token) {
-      window.localStorage.setItem(TOKEN_KEY, token)
-      window.localStorage.removeItem(ENDED_KEY)
+      window.localStorage.setItem(tokenKey(), token)
+      window.localStorage.removeItem(endedKey())
     } else {
-      window.localStorage.removeItem(TOKEN_KEY)
-      window.localStorage.removeItem(SESSION_KEY)
+      window.localStorage.removeItem(tokenKey())
+      window.localStorage.removeItem(sessionKey())
     }
   } catch {
     // A browser that refuses to persist the token still works for this tab.
@@ -55,6 +65,11 @@ export function setToken(token: string | null): void {
   // or ending, not about a no-op write.
   if (previous === token) return
 
+  tokenChangeListeners.forEach((listener) => listener())
+}
+
+/** Moving between Industry and Traders switches which sign-in is current — see AuthProvider. */
+export function notifyTokenChange(): void {
   tokenChangeListeners.forEach((listener) => listener())
 }
 
@@ -78,7 +93,7 @@ export interface SessionTiming {
 
 export function getSessionTiming(): SessionTiming | null {
   try {
-    const raw = window.localStorage.getItem(SESSION_KEY)
+    const raw = window.localStorage.getItem(sessionKey())
     return raw ? (JSON.parse(raw) as SessionTiming) : null
   } catch {
     return null
@@ -87,7 +102,7 @@ export function getSessionTiming(): SessionTiming | null {
 
 function writeSessionTiming(timing: SessionTiming): void {
   try {
-    window.localStorage.setItem(SESSION_KEY, JSON.stringify(timing))
+    window.localStorage.setItem(sessionKey(), JSON.stringify(timing))
   } catch {
     // Without storage the warning just can't be shown; the backend still expires the session.
   }
@@ -113,7 +128,7 @@ function touchSession(): void {
 /** Remembered for other tabs before the token is cleared — see the `storage` listener below. */
 export function markSessionEnded(reason: SessionEndReason | 'logout'): void {
   try {
-    window.localStorage.setItem(ENDED_KEY, reason)
+    window.localStorage.setItem(endedKey(), reason)
   } catch {
     // Other tabs fall back to a generic message.
   }
@@ -121,7 +136,7 @@ export function markSessionEnded(reason: SessionEndReason | 'logout'): void {
 
 function endedReason(): SessionEndReason {
   try {
-    const stored = window.localStorage.getItem(ENDED_KEY)
+    const stored = window.localStorage.getItem(endedKey())
     if (stored === 'expired' || stored === 'deactivated') return stored
   } catch {
     // fall through
@@ -168,7 +183,7 @@ export function onOtherTabSignIn(listener: () => void): () => void {
  */
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (event) => {
-    if (event.key !== TOKEN_KEY || event.oldValue === event.newValue) return
+    if (event.key !== tokenKey() || event.oldValue === event.newValue) return
 
     tokenChangeListeners.forEach((listener) => listener())
     if (event.newValue) otherTabSignInListeners.forEach((listener) => listener())
@@ -179,7 +194,7 @@ if (typeof window !== 'undefined') {
 // --------------------------------------------------------------- requests
 
 /** Routes the backend serves without authentication — they neither need nor renew a session. */
-const isPublicPath = (path: string) => path === '/login' || path.startsWith('/public/')
+const isPublicPath = (path: string) => path === '/login' || path === '/traders/login' || path.startsWith('/public/')
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = getToken()

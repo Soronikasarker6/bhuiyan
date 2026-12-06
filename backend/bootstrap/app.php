@@ -33,6 +33,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'role_or_permission' => \Spatie\Permission\Middleware\RoleOrPermissionMiddleware::class,
             // `company:traders` — Bhuiyan Traders' separate books (routes/api.php).
             'company' => \App\Http\Middleware\SetCompanyContext::class,
+            // `account` — Industry and Traders accounts only reach their own business's routes.
+            'account' => \App\Http\Middleware\EnsureAccountBusiness::class,
         ]);
 
         // The company must be chosen before route-model binding resolves

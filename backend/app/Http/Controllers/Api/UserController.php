@@ -19,18 +19,35 @@ class UserController extends Controller
 {
     public function __construct(private AuditLogger $audit) {}
 
-    public function index()
+    /**
+     * Industry (/users) and Traders (/traders/users) each manage only their
+     * own business's accounts; an account of the other business is a 404.
+     */
+    private function business(Request $request): string
     {
-        return User::with('roles')->orderBy('name')->get()->map(fn (User $u) => $this->present($u));
+        return $request->routeIs('traders.*') ? 'traders' : 'industry';
     }
+
+    private function ownBusiness(Request $request, User $user): void
+    {
+        abort_unless(($user->business ?? 'industry') === $this->business($request), 404);
+    }
+
+    public function index(Request $request)
+    {
+        return User::with('roles')->where('business', $this->business($request))->orderBy('name')->get()->map(fn (User $u) => $this->present($u));
+    }
+
 
     /** Role assignment on create is bundled with USERS_CREATE — this is provisioning a new account, not elevating an existing one. */
     public function store(StoreUserRequest $request)
     {
         $data = $request->validated();
 
-        $user = DB::transaction(function () use ($data) {
+        $business = $this->business($request);
+        $user = DB::transaction(function () use ($data, $business) {
             $user = User::create([
+                'business' => $business,
                 'name' => $data['name'],
                 'email' => $data['email'],
                 'password' => $data['password'],
@@ -69,6 +86,7 @@ class UserController extends Controller
      */
     public function update(UpdateUserRequest $request, User $user)
     {
+        $this->ownBusiness($request, $user);
         $data = $request->validated();
         $before = $this->auditSnapshot($user->load('roles'));
 
@@ -79,7 +97,9 @@ class UserController extends Controller
                 'is_active' => $data['is_active'] ?? $user->is_active,
             ]);
 
-            if (array_key_exists('roles', $data) && $request->user()->can(Permissions::USERS_ROLE_ASSIGNMENT_EDIT)) {
+            // In Traders, managing users (TRADERS_SETTINGS_EDIT, checked on the route) includes roles.
+            $canAssign = $this->business($request) === 'traders' || $request->user()->can(Permissions::USERS_ROLE_ASSIGNMENT_EDIT);
+            if (array_key_exists('roles', $data) && $canAssign) {
                 $user->syncRoles($data['roles']);
             }
         });
@@ -116,6 +136,7 @@ class UserController extends Controller
 
     public function destroy(Request $request, User $user)
     {
+        $this->ownBusiness($request, $user);
         if ($request->user()->is($user)) {
             return response()->json(['message' => 'You cannot delete your own account.'], 422);
         }
@@ -136,6 +157,7 @@ class UserController extends Controller
 
     public function toggleActive(Request $request, User $user)
     {
+        $this->ownBusiness($request, $user);
         if ($request->user()->is($user)) {
             return response()->json(['message' => 'You cannot deactivate your own account.'], 422);
         }
@@ -156,6 +178,7 @@ class UserController extends Controller
 
     public function resetPassword(ResetPasswordRequest $request, User $user)
     {
+        $this->ownBusiness($request, $user);
         $user->update(['password' => $request->validated()['password']]);
 
         // Any tokens issued under the old password are revoked, matching the

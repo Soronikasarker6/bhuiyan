@@ -4,15 +4,19 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react'
+import { useLocation } from 'react-router-dom'
 import { SESSION_END_MESSAGES, type SessionEndReason } from '@/constants/session'
 import { SessionExpiryDialog } from '@/features/session/SessionExpiryDialog'
 import { authService, type AuthUser } from '@/services/api/authService'
 import {
   getToken,
   http,
+  isTradersArea,
+  notifyTokenChange,
   markSessionEnded,
   onOtherTabSignIn,
   setToken,
@@ -53,8 +57,12 @@ interface AuthValue {
 const AuthContext = createContext<AuthValue | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<AuthUser | null>(null)
-  const [loading, setLoading] = useState(true)
+  // The user is remembered with the area (Industry or Traders) it was signed
+  // in for, so a page in the other area never sees it — not even for the one
+  // render before the effect below looks up that area's own sign-in.
+  const [stored, setStored] = useState<{ user: AuthUser | null; area: 'industry' | 'traders' }>({ user: null, area: isTradersArea() ? 'traders' : 'industry' })
+  const setUser = useCallback((u: AuthUser | null) => setStored({ user: u, area: isTradersArea() ? 'traders' : 'industry' }), [])
+  const [loadingState, setLoading] = useState(true)
   const [sessionNotice, setSessionNotice] = useState<string | null>(null)
 
   const endSession = useCallback((reason: SessionEndReason) => {
@@ -82,18 +90,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [],
   )
 
+  // Industry and Traders keep separate sign-ins (see httpClient): crossing
+  // between them swaps the current one, so the user is looked up again.
+  const { pathname } = useLocation()
+  const area = pathname.includes('/bhuiyantraders') ? 'traders' : 'industry'
+  const firstArea = useRef(true)
+  const user = stored.area === area ? stored.user : null
+  const loading = loadingState || stored.area !== area
+
   useEffect(() => {
+    let cancelled = false
+    if (!firstArea.current) {
+      setUser(null)
+      setSessionNotice(null)
+      notifyTokenChange()
+    }
+    firstArea.current = false
+
     if (!getToken()) {
+      setUser(null)
       setLoading(false)
       return
     }
 
+    setLoading(true)
     authService
       .me()
-      .then(setUser)
-      .catch(() => setUser(null))
-      .finally(() => setLoading(false))
-  }, [])
+      .then((u) => !cancelled && setUser(u))
+      .catch(() => !cancelled && setUser(null))
+      .finally(() => !cancelled && setLoading(false))
+    return () => {
+      cancelled = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [area])
 
   const login = useCallback(async (email: string, password: string) => {
     const loggedIn = await authService.login(email, password)

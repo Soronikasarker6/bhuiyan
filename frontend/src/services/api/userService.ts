@@ -15,13 +15,15 @@ export interface CreateUserInput extends UserInput {
   passwordConfirmation: string
 }
 
-export const userService = {
+/** `base` '' manages Industry's accounts (/users), '/traders' Bhuiyan Traders' own (/traders/users). */
+function makeUserService(base: '' | '/traders') {
+  return {
   async list(): Promise<AppUser[]> {
-    return mapEntities<AppUser>(await http.get('/users'))
+    return mapEntities<AppUser>(await http.get(`${base}/users`))
   },
   async create(data: CreateUserInput): Promise<AppUser> {
     return mapEntity<AppUser>(
-      await http.post('/users', {
+      await http.post(`${base}/users`, {
         name: data.name,
         email: data.email,
         password: data.password,
@@ -34,7 +36,7 @@ export const userService = {
   /** `roles` is sent regardless, but the backend silently ignores it unless the caller holds USERS_ROLE_ASSIGNMENT_EDIT. */
   async update(id: ID, data: UserInput): Promise<AppUser> {
     return mapEntity<AppUser>(
-      await http.put(`/users/${id}`, {
+      await http.put(`${base}/users/${id}`, {
         name: data.name,
         email: data.email,
         is_active: data.isActive,
@@ -43,15 +45,25 @@ export const userService = {
     )
   },
   async remove(id: ID): Promise<void> {
-    await http.delete(`/users/${id}`)
+    await http.delete(`${base}/users/${id}`)
   },
   async toggleActive(id: ID): Promise<AppUser> {
-    return mapEntity<AppUser>(await http.post(`/users/${id}/toggle-active`))
+    return mapEntity<AppUser>(await http.post(`${base}/users/${id}/toggle-active`))
   },
   async resetPassword(id: ID, password: string, passwordConfirmation: string): Promise<void> {
-    await http.post(`/users/${id}/reset-password`, {
+    await http.post(`${base}/users/${id}/reset-password`, {
       password,
       password_confirmation: passwordConfirmation,
     })
   },
+  }
+}
+
+export const userService = makeUserService('')
+
+/** Bhuiyan Traders' separate accounts, managed in Traders Settings → Users. */
+export const tradersUserService = {
+  ...makeUserService('/traders'),
+  /** Role names offered for Traders accounts (shared roles plus Traders-only ones). */
+  roles: async (): Promise<string[]> => (await http.get<Array<{ name: string }>>('/traders/roles')).map((r) => r.name),
 }

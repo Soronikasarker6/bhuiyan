@@ -1,4 +1,4 @@
-import { http, recordSession, setToken, type SessionInfo } from './httpClient'
+import { http, isTradersArea, recordSession, setToken, type SessionInfo } from './httpClient'
 import { mapEntity } from './mappers'
 
 export interface AuthUser {
@@ -7,6 +7,8 @@ export interface AuthUser {
   name: string
   email: string
   isActive: boolean
+  /** Which business this account belongs to. */
+  business?: 'industry' | 'traders'
   /** Role names, for display only — every access check goes through `permissions`. */
   roles: string[]
   /** Flat, already resolved across every assigned role (Spatie's `getAllPermissions()`) — matches V12's login/getUserByToken shape. */
@@ -16,7 +18,8 @@ export interface AuthUser {
 export const authService = {
   async login(email: string, password: string): Promise<AuthUser> {
     const { token, user, session } = await http.post<{ token: string; user: unknown; session?: SessionInfo }>(
-      '/login',
+      // Traders pages sign in to a Bhuiyan Traders account, every other page to Industry.
+      isTradersArea() ? '/traders/login' : '/login',
       { email, password },
     )
     // Timing first: the token write notifies listeners, and they should

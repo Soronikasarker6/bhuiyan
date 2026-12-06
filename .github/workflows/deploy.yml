@@ -34,6 +34,7 @@ jobs:
         working-directory: frontend
         env:
           VITE_API_URL: https://bhuiyanindustry.com/api
+          HOSTED_ROOT: 'true'
         run: npm run verify
 
       # 5. Verify frontend build output
