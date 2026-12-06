@@ -18,12 +18,15 @@ class UpdateUserRequest extends FormRequest
 
         return [
             'name' => ['required', 'string', 'max:120'],
-            'email' => ['required', 'email', 'max:190', Rule::unique('users', 'email')->ignore($user)],
+            'email' => ['required', 'email', 'max:190', Rule::unique('users', 'email')->where('business', $this->routeIs('traders.*') ? 'traders' : 'industry')->ignore($user)],
             'is_active' => ['boolean'],
             // Present only for a caller who holds USERS_ROLE_ASSIGNMENT_EDIT —
             // the controller ignores this field entirely otherwise.
             'roles' => ['array'],
-            'roles.*' => ['string', 'exists:roles,name'],
+            // Only roles of this business: Traders-only roles never reach Industry accounts.
+            'roles.*' => ['string', Rule::exists('roles', 'name')->where(fn ($q) => $this->routeIs('traders.*')
+                ? $q->where(fn ($w) => $w->whereNull('business')->orWhere('business', 'traders'))
+                : $q->where(fn ($w) => $w->whereNull('business')->orWhere('business', '!=', 'traders')))],
         ];
     }
 }

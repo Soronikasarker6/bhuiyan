@@ -11,7 +11,7 @@ class AdminUserSeeder extends Seeder
     public function run(): void
     {
         $user = User::firstOrCreate(
-            ['email' => env('ADMIN_EMAIL', 'admin@bhuiyan-industry.test')],
+            ['business' => 'industry', 'email' => env('ADMIN_EMAIL', 'admin@bhuiyan-industry.test')],
             [
                 'name' => env('ADMIN_NAME', 'Office Admin'),
                 'password' => env('ADMIN_PASSWORD', 'change-me-please'),

@@ -15,12 +15,25 @@ export function RoleTable({
   roles,
   onEdit,
   onDelete,
+  canEdit: canEditOverride,
+  countPermission = () => true,
+  canDelete = () => true,
+  badge,
 }: {
   roles: Role[]
   onEdit: (role: Role) => void
   onDelete: (role: Role) => void
+  /** Overrides the ROLES_EDIT check — Bhuiyan Traders uses its own permission. */
+  canEdit?: boolean
+  /** Which permissions count toward "N permissions" (Traders counts only its own). */
+  countPermission?: (permission: string) => boolean
+  /** Extra per-role delete rule on top of "Admin is protected". */
+  canDelete?: (role: Role) => boolean
+  /** Extra label next to a role's name. */
+  badge?: (role: Role) => React.ReactNode
 }) {
-  const canEdit = usePermission(PERMISSIONS.ROLES_EDIT)
+  const canEditDefault = usePermission(PERMISSIONS.ROLES_EDIT)
+  const canEdit = canEditOverride ?? canEditDefault
   const [pendingDelete, setPendingDelete] = useState<Role | null>(null)
 
   return (
@@ -44,6 +57,7 @@ export function RoleTable({
                   <TableCell className="font-medium">
                     <span className="flex items-center gap-1.5">
                       {role.name}
+                      {badge?.(role)}
                       {isAdmin && (
                         <Badge variant="primary">
                           <Lock className="h-2.5 w-2.5" aria-hidden />
@@ -53,7 +67,10 @@ export function RoleTable({
                     </span>
                   </TableCell>
                   <TableCell className="text-muted-foreground">
-                    {role.permissions.length === 0 ? 'No permissions' : `${role.permissions.length} permissions`}
+                    {(() => {
+                      const n = role.permissions.filter(countPermission).length
+                      return n === 0 ? 'No permissions' : `${n} permissions`
+                    })()}
                   </TableCell>
                   <TableCell numeric>
                     {canEdit && (
@@ -65,9 +82,9 @@ export function RoleTable({
                           size="icon-sm"
                           variant="ghost"
                           className="text-muted-foreground hover:text-destructive disabled:opacity-30"
-                          disabled={isAdmin}
+                          disabled={isAdmin || !canDelete(role)}
                           onClick={() => setPendingDelete(role)}
-                          aria-label={isAdmin ? `${role.name} cannot be removed` : `Remove ${role.name}`}
+                          aria-label={isAdmin || !canDelete(role) ? `${role.name} cannot be removed` : `Remove ${role.name}`}
                         >
                           <Trash2 />
                         </Button>

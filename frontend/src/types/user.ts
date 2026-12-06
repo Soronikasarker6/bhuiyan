@@ -25,5 +25,7 @@ export interface Role {
   id: ID
   name: string
   permissions: string[]
+  /** null/absent = shared with Bhuiyan Industry; 'traders' = Bhuiyan Traders only. */
+  business?: string | null
   createdAt: string
 }

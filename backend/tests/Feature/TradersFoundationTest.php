@@ -17,6 +17,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
+use Tests\Concerns\ActsInEachBusiness;
 use Tests\TestCase;
 
 /**
@@ -27,7 +28,7 @@ use Tests\TestCase;
  */
 class TradersFoundationTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, ActsInEachBusiness;
 
     protected function setUp(): void
     {

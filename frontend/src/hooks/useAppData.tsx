@@ -23,7 +23,7 @@ import { productionService } from '@/services/api/productionService'
 import { wastageService } from '@/services/api/wastageService'
 import { shipmentService, type ShipmentInput } from '@/services/api/shipmentService'
 import { syncSlice } from '@/services/api/sync'
-import { ApiError, getToken, onTokenChange } from '@/services/api/httpClient'
+import { ApiError, getToken, isTradersArea, onTokenChange } from '@/services/api/httpClient'
 
 /**
  * The application's data, in one place.
@@ -902,7 +902,8 @@ function useApiAppData(): AppDataValue {
     // too — asking an authenticated-only endpoint there is a guaranteed 401,
     // and dropping whatever the previous session loaded is the right thing to
     // do on logout anyway.
-    if (!getToken()) {
+    // Bhuiyan Industry's data only: on Traders pages the current sign-in is a Traders account.
+    if (!getToken() || isTradersArea()) {
       setData(EMPTY)
       setLoading(false)
       return

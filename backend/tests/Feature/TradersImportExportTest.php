@@ -16,6 +16,7 @@ use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
+use Tests\Concerns\ActsInEachBusiness;
 use Tests\TestCase;
 
 /**
@@ -30,7 +31,7 @@ use Tests\TestCase;
  */
 class TradersImportExportTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, ActsInEachBusiness;
 
     private Account $cash;
 

@@ -21,8 +21,17 @@ const single = process.env.SINGLE === '1'
  */
 const ghPages = process.env.GH_PAGES === 'true'
 
+/**
+ * `HOSTED_ROOT=true vite build` (set by the Hostinger deploy) serves the app
+ * from the domain root, so asset URLs are absolute ('/assets/...'). With the
+ * relative './assets/...' a reload on a two-level route such as
+ * /bhuiyantraders/export would look for /bhuiyantraders/assets/... and get
+ * index.html back instead of the script: a blank page.
+ */
+const hostedRoot = process.env.HOSTED_ROOT === 'true'
+
 export default defineConfig({
-  base: ghPages ? '/bhuiyan/' : './',
+  base: ghPages ? '/bhuiyan/' : hostedRoot ? '/' : './',
   plugins: [react()],
   define: {
     // True only for the offline, double-clickable single-file build — see
