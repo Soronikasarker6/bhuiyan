@@ -11,10 +11,11 @@ import companySeal from '../../assets/company-seal.png'
  * the content (`PrintSheet` lifts its content above it) — a seal marks the
  * paper as the company's, it must never compete with the figures printed over it.
  */
-export function PrintWatermark() {
+/** `src` replaces the seal — Bhuiyan Traders prints its own logo. */
+export function PrintWatermark({ src = companySeal }: { src?: string } = {}) {
   return (
     <div className="print-watermark" aria-hidden>
-      <img src={companySeal} alt="" draggable={false} />
+      <img src={src} alt="" draggable={false} />
     </div>
   )
 }
