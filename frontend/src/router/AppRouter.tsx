@@ -165,7 +165,7 @@ export function AppRouter() {
         <Route path="/" element={<Lazy><LandingPage /></Lazy>} />
         <Route path="/login" element={<Lazy><LoginPage /></Lazy>} />
         {/* Bhuiyan Traders' sign-in: same accounts and passwords, lands on Traders' dashboard. */}
-        <Route path="/bhuiyantraders" element={<Navigate to="/bhuiyantraders/login" replace />} />
+        <Route path="/bhuiyantraders" element={<Lazy><LoginPage afterLogin="/bhuiyantraders/dashboard" traders /></Lazy>} />
         <Route path="/bhuiyantraders/login" element={<Lazy><LoginPage afterLogin="/bhuiyantraders/dashboard" traders /></Lazy>} />
         <Route element={<RequireAuth />}>
           {appRoutes}

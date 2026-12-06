@@ -3,8 +3,8 @@ import { formatDateTime, todayISO, formatDateLong } from '@/utils/format'
 import { useCompanyProfile } from '@/hooks/useCompanyProfile'
 import type { CompanyProfile } from '@/types'
 import { PrintWatermark } from './PrintWatermark'
-import tradersLogo from '@/assets/traders-logo.png'
-import companySeal from '../../assets/company-seal.png'
+import tradersLogo from '@/assets/traders-logo.webp'
+import companySeal from '../../assets/company-seal.webp'
 import { paginate, type PageSpec } from './paginate'
 
 /**

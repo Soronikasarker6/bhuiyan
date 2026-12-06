@@ -1,6 +1,6 @@
 import { Link, useLocation } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, X } from 'lucide-react'
-import tradersLogo from '@/assets/traders-logo.png'
+import tradersLogo from '@/assets/traders-logo.webp'
 import { cn } from '@/utils/cn'
 import { activePath, type NavItem } from '@/router/navigation'
 import { useShell } from './shell'

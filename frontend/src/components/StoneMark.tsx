@@ -1,4 +1,4 @@
-import companySeal from '@/assets/company-seal.png'
+import companySeal from '@/assets/company-seal.webp'
 
 /**
  * The house mark: the company seal — the same one stamped behind every printed
