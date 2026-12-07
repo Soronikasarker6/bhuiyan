@@ -36,7 +36,7 @@ class TradersImportService
     public function create(array $payload): TraderImport
     {
         return DB::transaction(function () use ($payload) {
-            $import = TraderImport::create($this->attributes($payload));
+            $import = TraderImport::create($this->attributes($payload) + ['reference_no' => $this->nextReferenceNo($payload['date'])]);
             $this->syncPayment($import, $payload);
 
             $this->audit->record(AuditEntity::TRADER_IMPORT, $import->id, AuditAction::CREATE, [
@@ -157,5 +157,15 @@ class TradersImportService
     private function money(float $amount): string
     {
         return '৳'.number_format($amount, 2);
+    }
+
+    /** IMP-<year>-<nnn>, never reused (cancelled imports keep theirs). */
+    public function nextReferenceNo(string $date): string
+    {
+        $prefix = 'IMP-'.substr($date, 0, 4).'-';
+        $max = TraderImport::withTrashed()->where('reference_no', 'like', $prefix.'%')->pluck('reference_no')
+            ->map(fn ($no) => (int) substr($no, strlen($prefix)))->max() ?? 0;
+
+        return $prefix.str_pad((string) ($max + 1), 3, '0', STR_PAD_LEFT);
     }
 }

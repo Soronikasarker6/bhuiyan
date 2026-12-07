@@ -1,4 +1,6 @@
 import type {
+  MoneyReceiptMethod,
+  TraderMoneyReceipt,
   Account,
   Category,
   CompanyProfile,
@@ -34,6 +36,7 @@ export interface TradersData {
   customerTransactions: CustomerTransaction[]
   imports: TraderImport[]
   exports: TraderExport[]
+  moneyReceipts: TraderMoneyReceipt[]
 }
 
 export interface ImportInput {
@@ -88,6 +91,21 @@ export interface CustomerInput {
   notes?: string
   /** Owed before using this system (create only — posted as an opening entry on the customer's ledger). */
   opening_balance?: number
+  /** With a type, opening_balance is a positive amount: a Due (they owe) or an Advance (paid ahead). */
+  opening_balance_type?: 'due' | 'advance'
+  opening_balance_date?: string
+  opening_balance_note?: string
+}
+
+export interface MoneyReceiptInput {
+  customer_id?: ID
+  date: string
+  description?: string
+  amount: number
+  method: MoneyReceiptMethod
+  bank_name?: string
+  cheque_no?: string
+  cheque_date?: string
 }
 
 const normalizeProfile = (p: CompanyProfile): CompanyProfile => ({
@@ -125,6 +143,7 @@ export const tradersService = {
       customerTransactions: mapEntities(raw.customerTransactions),
       imports: mapEntities(raw.imports),
       exports: mapEntities(raw.exports),
+      moneyReceipts: mapEntities(raw.moneyReceipts ?? []),
     }
   },
 
@@ -161,6 +180,16 @@ export const tradersService = {
   },
   updateCustomer: (id: ID, c: CustomerInput) => http.put(`/traders/customers/${id}`, c),
   removeCustomer: (id: ID) => http.delete(`/traders/customers/${id}`),
+
+  // Money Receipts — credit the customer now; Cash & Bank only when posted.
+  createReceipt: (r: MoneyReceiptInput) => http.post('/traders/money-receipts', r),
+  updateReceipt: (id: ID, r: MoneyReceiptInput) => http.put(`/traders/money-receipts/${id}`, r),
+  postReceipt: (id: ID, accountId: ID, date: string) => http.post(`/traders/money-receipts/${id}/post`, { account_id: accountId, date }),
+  cancelReceipt: (id: ID, reason?: string) => http.post(`/traders/money-receipts/${id}/cancel`, { reason }),
+  bounceReceipt: (id: ID, reason?: string) => http.post(`/traders/money-receipts/${id}/bounce`, { reason }),
+  async nextReceiptNo(date: string): Promise<string> {
+    return (await http.get<{ receipt_no: string }>(`/traders/money-receipts/next-no?date=${encodeURIComponent(date)}`)).receipt_no
+  },
 
   createCategory: (name: string, direction: Direction) => http.post('/traders/categories', { name, direction }),
   updateCategory: (id: ID, name: string, direction: Direction) => http.put(`/traders/categories/${id}`, { name, direction }),

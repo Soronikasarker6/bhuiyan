@@ -29,7 +29,7 @@ class Transaction extends Model
     protected $fillable = [
         'date', 'details', 'account_id', 'direction', 'category_id',
         'category_name', 'amount', 'transfer_id', 'reference_sale_id',
-        'customer_id', 'customer_transaction_id', 'trader_import_id',
+        'customer_id', 'customer_transaction_id', 'trader_import_id', 'trader_money_receipt_id',
         'voided_by_user_id', 'void_reason',
     ];
 

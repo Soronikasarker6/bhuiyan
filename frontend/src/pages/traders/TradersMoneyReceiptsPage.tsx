@@ -1,0 +1,459 @@
+import { useEffect, useMemo, useState } from 'react'
+import { Ban, Coins, FileText, Landmark, Pencil, ReceiptText, Save, Search, Undo2, X } from 'lucide-react'
+import { Section } from '@/components/PageHeader'
+import { StatCard, StatGrid } from '@/components/StatCard'
+import { EmptyState } from '@/components/EmptyState'
+import { PageSkeleton } from '@/components/PageSkeleton'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { ReasonDialog } from '@/components/ReasonDialog'
+import { ExportMenu } from '@/components/ExportMenu'
+import { Field } from '@/components/Field'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Badge } from '@/components/ui/misc'
+import { DatePicker } from '@/components/ui/date-picker'
+import { DateRangePicker } from '@/components/ui/date-range-picker'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { useTradersData } from '@/features/traders/TradersData'
+import { usePrint, printPayloadToCsv, type PrintPayload } from '@/features/reports/PrintSheet'
+import { usePageHeader } from '@/hooks/usePageHeader'
+import { usePermission } from '@/hooks/useAuth'
+import { PERMISSIONS } from '@/constants/permissions'
+import { tradersService, type MoneyReceiptInput } from '@/services/api/tradersService'
+import type { MoneyReceiptMethod, MoneyReceiptStatus, TraderMoneyReceipt } from '@/types'
+import { amountToWords } from '@/utils/amountInWords'
+import { downloadTextFile } from '@/utils/download'
+import { formatCurrency, formatDate, todayISO } from '@/utils/format'
+import { inRange } from '@/utils/tradersReports'
+
+const ALL = '__all__'
+
+const STATUS: Record<MoneyReceiptStatus, { label: string; variant: 'outline' | 'success' | 'destructive' }> = {
+  pending: { label: 'Pending deposit', variant: 'outline' },
+  posted: { label: 'Posted', variant: 'success' },
+  cancelled: { label: 'Cancelled', variant: 'destructive' },
+  bounced: { label: 'Cheque bounced', variant: 'destructive' },
+}
+
+interface FormState {
+  date: string
+  customerId: string
+  description: string
+  amount: string
+  method: MoneyReceiptMethod
+  bankName: string
+  chequeNo: string
+  chequeDate: string
+}
+
+const blank = (): FormState => ({ date: todayISO(), customerId: '', description: '', amount: '', method: 'cash', bankName: '', chequeNo: '', chequeDate: todayISO() })
+
+/**
+ * /bhuiyantraders/receipts — Money Receipts.
+ *
+ * A receipt credits the customer straight away (their due drops, or an
+ * advance appears) but does NOT touch the Cash & Bank Ledger. When the money
+ * is actually deposited, "Post to Cash/Bank" writes the one Cash In — linked
+ * to the same customer payment, never a second one. Cancelling, or marking a
+ * cheque bounced, reverses the customer credit (and the Cash In, if posted).
+ */
+export default function TradersMoneyReceiptsPage() {
+  const { data, loading, save } = useTradersData()
+  const { print } = usePrint()
+  const canCreate = usePermission(PERMISSIONS.TRADERS_RECEIPTS_CREATE)
+  const canEdit = usePermission(PERMISSIONS.TRADERS_RECEIPTS_EDIT)
+  const canReverse = usePermission(PERMISSIONS.TRADERS_RECEIPTS_DELETE)
+
+  const [form, setForm] = useState<FormState>(blank)
+  const [editing, setEditing] = useState<TraderMoneyReceipt | null>(null)
+  const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({})
+  const [busy, setBusy] = useState(false)
+  const [nextNo, setNextNo] = useState('')
+
+  const [search, setSearch] = useState('')
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [customerFilter, setCustomerFilter] = useState(ALL)
+  const [methodFilter, setMethodFilter] = useState(ALL)
+  const [statusFilter, setStatusFilter] = useState(ALL)
+
+  const [posting, setPosting] = useState<{ receipt: TraderMoneyReceipt; accountId: string; date: string } | null>(null)
+  const [reversing, setReversing] = useState<{ receipt: TraderMoneyReceipt; status: 'cancelled' | 'bounced' } | null>(null)
+
+  useEffect(() => {
+    if (!canCreate) return
+    tradersService.nextReceiptNo(form.date || todayISO()).then(setNextNo).catch(() => setNextNo(''))
+  }, [canCreate, form.date, data.moneyReceipts.length])
+
+  const customerName = (id: string) => data.customers.find((c) => c.id === id)?.name ?? '—'
+  const accountName = (id?: string | null) => data.accounts.find((a) => a.id === id)?.name ?? '—'
+
+  const filtered = useMemo(() => {
+    const needle = search.trim().toLowerCase()
+    return data.moneyReceipts.filter((r) => {
+      if (!inRange(r.date, from || undefined, to || undefined)) return false
+      if (customerFilter !== ALL && r.customerId !== customerFilter) return false
+      if (methodFilter !== ALL && r.method !== methodFilter) return false
+      if (statusFilter !== ALL && r.status !== statusFilter) return false
+      if (!needle) return true
+      return [r.receiptNo, r.chequeNo ?? '', customerName(r.customerId), r.bankName ?? ''].some((v) => v.toLowerCase().includes(needle))
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data.moneyReceipts, data.customers, search, from, to, customerFilter, methodFilter, statusFilter])
+
+  const live = (r: TraderMoneyReceipt) => r.status === 'pending' || r.status === 'posted'
+  const totals = useMemo(() => {
+    const sum = (rows: TraderMoneyReceipt[]) => rows.reduce((s, r) => s + r.amount, 0)
+    return {
+      received: sum(filtered.filter(live)),
+      pending: sum(filtered.filter((r) => r.status === 'pending')),
+      posted: sum(filtered.filter((r) => r.status === 'posted')),
+      pendingCount: filtered.filter((r) => r.status === 'pending').length,
+    }
+  }, [filtered])
+
+  usePageHeader({ title: 'Money Receipts', description: 'Money received from customers. It reaches Cash & Bank only when posted.' })
+
+  if (loading) return <PageSkeleton />
+
+  const startEdit = (r: TraderMoneyReceipt) => {
+    setEditing(r)
+    setErrors({})
+    setForm({
+      date: r.date, customerId: r.customerId, description: r.description ?? '', amount: String(r.amount), method: r.method,
+      bankName: r.bankName ?? '', chequeNo: r.chequeNo ?? '', chequeDate: r.chequeDate ?? todayISO(),
+    })
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  const resetForm = () => { setEditing(null); setErrors({}); setForm(blank()) }
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault()
+    const next: typeof errors = {}
+    if (!form.customerId) next.customerId = 'Choose the customer'
+    if (!(Number(form.amount) > 0)) next.amount = 'Enter the amount received'
+    if (!form.date) next.date = 'Choose the date'
+    if (form.method === 'cheque') {
+      if (!form.bankName.trim()) next.bankName = 'Enter the bank name'
+      if (!form.chequeNo.trim()) next.chequeNo = 'Enter the cheque number'
+      if (!form.chequeDate) next.chequeDate = 'Choose the cheque date'
+    }
+    setErrors(next)
+    if (Object.keys(next).length) return
+
+    const input: MoneyReceiptInput = {
+      date: form.date,
+      description: form.description.trim() || undefined,
+      amount: Number(form.amount),
+      method: form.method,
+      ...(form.method === 'cheque' ? { bank_name: form.bankName.trim(), cheque_no: form.chequeNo.trim(), cheque_date: form.chequeDate } : {}),
+    }
+    setBusy(true)
+    const ok = editing
+      ? await save(() => tradersService.updateReceipt(editing.id, input), `Receipt ${editing.receiptNo} updated`)
+      : await save(() => tradersService.createReceipt({ ...input, customer_id: form.customerId }), 'Money receipt recorded — pending deposit')
+    setBusy(false)
+    if (ok) resetForm()
+  }
+
+  const receiptPdf = (r: TraderMoneyReceipt): PrintPayload => {
+    const customer = data.customers.find((c) => c.id === r.customerId)
+    const meta = [
+      { label: 'Receipt no.', value: r.receiptNo },
+      { label: 'Date', value: formatDate(r.date) },
+      { label: 'Payment method', value: r.method === 'cheque' ? 'Cheque' : 'Cash' },
+      { label: 'Status', value: STATUS[r.status].label },
+    ]
+    if (r.method === 'cheque') {
+      meta.push({ label: 'Bank', value: r.bankName ?? '—' }, { label: 'Cheque no.', value: r.chequeNo ?? '—' }, { label: 'Cheque date', value: r.chequeDate ? formatDate(r.chequeDate) : '—' })
+    }
+    if (r.status === 'posted') meta.push({ label: 'Deposited to', value: `${accountName(r.postedAccountId)}${r.postedDate ? `, ${formatDate(r.postedDate)}` : ''}` })
+    return {
+      title: 'Money Receipt',
+      subtitle: r.receiptNo,
+      brand: data.profile,
+      meta,
+      party: { name: customer?.name ?? '—', details: [customer?.company, customer?.phone, customer?.address].filter((v): v is string => Boolean(v)) },
+      columns: [
+        { key: 'details', label: 'Received for' },
+        { key: 'amount', label: 'Amount', align: 'right' },
+      ],
+      rows: [{ details: r.description || 'Payment received', amount: formatCurrency(r.amount) }],
+      totals: { details: 'Total received', amount: formatCurrency(r.amount) },
+      balance: { label: 'Amount received', amount: formatCurrency(r.amount), words: amountToWords(r.amount) },
+      footnote: [
+        r.method === 'cheque' ? 'Received by cheque — subject to clearance.' : null,
+        r.status === 'cancelled' || r.status === 'bounced' ? `This receipt is ${STATUS[r.status].label.toLowerCase()}${r.statusReason ? `: ${r.statusReason}` : ''}.` : null,
+        data.settings.pdfFooterNote || null,
+      ].filter(Boolean).join(' '),
+    }
+  }
+
+  const registerPdf = (): PrintPayload => ({
+    title: 'Money Receipt Register',
+    subtitle: from || to ? `${from ? formatDate(from) : '…'} – ${to ? formatDate(to) : '…'}` : 'All dates',
+    brand: data.profile,
+    columns: [
+      { key: 'no', label: 'Receipt no.' },
+      { key: 'date', label: 'Date' },
+      { key: 'customer', label: 'Customer' },
+      { key: 'method', label: 'Method' },
+      { key: 'cheque', label: 'Cheque / bank' },
+      { key: 'status', label: 'Status' },
+      { key: 'amount', label: 'Amount', align: 'right' },
+    ],
+    rows: filtered.map((r) => ({
+      no: r.receiptNo,
+      date: formatDate(r.date),
+      customer: customerName(r.customerId),
+      method: r.method === 'cheque' ? 'Cheque' : 'Cash',
+      cheque: r.method === 'cheque' ? `${r.chequeNo ?? ''} · ${r.bankName ?? ''}` : '',
+      status: STATUS[r.status].label,
+      amount: formatCurrency(r.amount),
+    })),
+    totals: { no: 'Received (excl. cancelled/bounced)', amount: formatCurrency(totals.received) },
+    footnote: data.settings.pdfFooterNote || undefined,
+  })
+
+  const filtersActive = Boolean(search || from || to || customerFilter !== ALL || methodFilter !== ALL || statusFilter !== ALL)
+  const showForm = canCreate || (editing && canEdit)
+
+  return (
+    <div className="space-y-4">
+      <StatGrid columns={4}>
+        <StatCard label="Receipts" icon={ReceiptText} accent="primary" value={<span className="text-2xl font-bold">{filtered.length}</span>} footer={<span className="text-2xs text-muted-foreground">{filtersActive ? 'Matching the filters' : 'All receipts'}</span>} />
+        <StatCard label="Received" icon={Coins} accent="brass" value={<span className="font-mono text-2xl font-bold">{formatCurrency(totals.received)}</span>} footer={<span className="text-2xs text-muted-foreground">Excludes cancelled / bounced</span>} />
+        <StatCard label="Pending deposit" icon={FileText} value={<span className="font-mono text-2xl font-bold">{formatCurrency(totals.pending)}</span>} footer={<span className="text-2xs text-muted-foreground">{totals.pendingCount} not yet in Cash/Bank</span>} />
+        <StatCard label="Posted to Cash/Bank" icon={Landmark} accent="success" value={<span className="font-mono text-2xl font-bold">{formatCurrency(totals.posted)}</span>} />
+      </StatGrid>
+
+      {showForm && (
+        <Section
+          title={editing ? `Edit receipt — ${editing.receiptNo}` : `New money receipt${nextNo ? ` — ${nextNo}` : ''}`}
+          description="Credits the customer now. The amount is added to the Cash & Bank Ledger only when you post it."
+          icon={ReceiptText}
+          actions={editing ? <Button variant="ghost" size="sm" onClick={resetForm}><X />Cancel edit</Button> : undefined}
+        >
+          <form onSubmit={submit} noValidate className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <Field label="Date" htmlFor="mr-date" error={errors.date}>
+              <DatePicker id="mr-date" value={form.date} max={todayISO()} onChange={(date) => setForm({ ...form, date })} />
+            </Field>
+            <Field label="Customer" htmlFor="mr-customer" error={errors.customerId} hint={editing ? 'The customer of a receipt cannot change' : undefined}>
+              <Select value={form.customerId} onValueChange={(customerId) => setForm({ ...form, customerId })} disabled={Boolean(editing)}>
+                <SelectTrigger id="mr-customer"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">Choose a customer</SelectItem>
+                  {data.customers.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}{c.company ? ` - ${c.company}` : ''}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field label="Amount (৳)" htmlFor="mr-amount" error={errors.amount}>
+              <Input id="mr-amount" type="number" inputMode="decimal" min={0} step="any" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
+            </Field>
+            <Field label="Payment method" htmlFor="mr-method">
+              <Select value={form.method} onValueChange={(method) => setForm({ ...form, method: method as MoneyReceiptMethod })}>
+                <SelectTrigger id="mr-method"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="cash">Cash</SelectItem>
+                  <SelectItem value="cheque">Cheque</SelectItem>
+                </SelectContent>
+              </Select>
+            </Field>
+            {form.method === 'cheque' && (
+              <>
+                <Field label="Bank name" htmlFor="mr-bank" error={errors.bankName}>
+                  <Input id="mr-bank" value={form.bankName} onChange={(e) => setForm({ ...form, bankName: e.target.value })} placeholder="Eastern Bank" />
+                </Field>
+                <Field label="Cheque number" htmlFor="mr-cheque" error={errors.chequeNo}>
+                  <Input id="mr-cheque" value={form.chequeNo} onChange={(e) => setForm({ ...form, chequeNo: e.target.value })} />
+                </Field>
+                <Field label="Cheque date" htmlFor="mr-cheque-date" error={errors.chequeDate}>
+                  <DatePicker id="mr-cheque-date" value={form.chequeDate} onChange={(chequeDate) => setForm({ ...form, chequeDate })} />
+                </Field>
+              </>
+            )}
+            <div className={form.method === 'cheque' ? '' : 'sm:col-span-2 xl:col-span-4'}>
+              <Field label="Details (optional)" htmlFor="mr-details">
+                <Input id="mr-details" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Advance for next load" />
+              </Field>
+            </div>
+            <div className="flex sm:col-span-2 xl:col-span-4">
+              <Button type="submit" className="ml-auto" loading={busy}>
+                <Save />
+                {editing ? 'Save receipt' : 'Record receipt'}
+              </Button>
+            </div>
+          </form>
+        </Section>
+      )}
+
+      <Section
+        title="Money receipt register"
+        description={`${filtered.length} of ${data.moneyReceipts.length} receipts${filtersActive ? ' · filtered' : ''}`}
+        noPadding
+        actions={<ExportMenu variant="default" disabled={filtered.length === 0} onPdf={() => print(registerPdf())} onCsv={() => downloadTextFile(`bhuiyan-traders-money-receipts-${todayISO()}.csv`, printPayloadToCsv(registerPdf()), 'text/csv;charset=utf-8;')} />}
+      >
+        <div className="grid gap-2 border-b border-border bg-secondary/30 p-3 sm:grid-cols-2 xl:grid-cols-[minmax(14rem,1.3fr)_minmax(14rem,1.2fr)_1fr_8rem_9rem_auto] [&>*]:min-w-0">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
+            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Receipt no., cheque no., customer" className="pl-8" aria-label="Search receipts" />
+          </div>
+          <DateRangePicker from={from} to={to} onChange={(f, t) => { setFrom(f); setTo(t) }} aria-label="Date range" />
+          <Select value={customerFilter} onValueChange={setCustomerFilter}>
+            <SelectTrigger id="mr-filter-customer"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL}>All customers</SelectItem>
+              {data.customers.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Select value={methodFilter} onValueChange={setMethodFilter}>
+            <SelectTrigger id="mr-filter-method"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL}>Cash &amp; cheque</SelectItem>
+              <SelectItem value="cash">Cash</SelectItem>
+              <SelectItem value="cheque">Cheque</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={statusFilter} onValueChange={setStatusFilter}>
+            <SelectTrigger id="mr-filter-status"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL}>Any status</SelectItem>
+              {(Object.keys(STATUS) as MoneyReceiptStatus[]).map((s) => <SelectItem key={s} value={s}>{STATUS[s].label}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          {filtersActive && (
+            <Button variant="ghost" size="sm" onClick={() => { setSearch(''); setFrom(''); setTo(''); setCustomerFilter(ALL); setMethodFilter(ALL); setStatusFilter(ALL) }}>Clear</Button>
+          )}
+        </div>
+
+        {filtered.length === 0 ? (
+          <EmptyState icon={ReceiptText} size="sm" title={data.moneyReceipts.length ? 'No receipts match these filters' : 'No money receipts yet'} description={data.moneyReceipts.length ? 'Widen the date range or clear the search.' : 'Record the first receipt above.'} />
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Receipt no.</TableHead>
+                <TableHead>Date</TableHead>
+                <TableHead>Customer</TableHead>
+                <TableHead>Method</TableHead>
+                <TableHead>Cheque / bank</TableHead>
+                <TableHead numeric>Amount</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filtered.map((r) => (
+                <TableRow key={r.id} data-state={editing?.id === r.id ? 'selected' : undefined}>
+                  <TableCell className="whitespace-nowrap font-mono text-xs">{r.receiptNo}</TableCell>
+                  <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(r.date)}</TableCell>
+                  <TableCell className="font-medium">{customerName(r.customerId)}</TableCell>
+                  <TableCell>{r.method === 'cheque' ? 'Cheque' : 'Cash'}</TableCell>
+                  <TableCell className="text-muted-foreground">
+                    {r.method === 'cheque' ? (
+                      <>
+                        <span className="font-mono text-xs text-foreground">{r.chequeNo}</span>
+                        <span className="block text-2xs">{r.bankName}{r.chequeDate ? ` · ${formatDate(r.chequeDate)}` : ''}</span>
+                      </>
+                    ) : '—'}
+                  </TableCell>
+                  <TableCell numeric className={live(r) ? 'font-semibold' : 'text-muted-foreground line-through'}>{formatCurrency(r.amount)}</TableCell>
+                  <TableCell>
+                    <Badge variant={STATUS[r.status].variant}>{STATUS[r.status].label}</Badge>
+                    {r.status === 'posted' && <span className="block text-2xs text-muted-foreground">{accountName(r.postedAccountId)}</span>}
+                    {r.statusReason && <span className="block max-w-[12rem] truncate text-2xs text-muted-foreground" title={r.statusReason}>{r.statusReason}</span>}
+                  </TableCell>
+                  <TableCell numeric>
+                    <div className="flex items-center justify-end gap-1">
+                      {r.status === 'pending' && canEdit && (
+                        <Button size="sm" variant="secondary" className="border border-primary-700" onClick={() => setPosting({ receipt: r, accountId: data.accounts.find((a) => (r.method === 'cash' ? a.kind === 'cash' : a.kind === 'bank'))?.id ?? data.accounts[0]?.id ?? '', date: todayISO() })}>
+                          <Landmark />
+                          Post to Cash/Bank
+                        </Button>
+                      )}
+                      <Button size="icon-sm" variant="ghost" aria-label={`Print receipt ${r.receiptNo}`} title="Receipt PDF" onClick={() => print(receiptPdf(r))}>
+                        <FileText />
+                      </Button>
+                      {r.status === 'pending' && canEdit && (
+                        <Button size="icon-sm" variant="ghost" aria-label={`Edit receipt ${r.receiptNo}`} onClick={() => startEdit(r)}>
+                          <Pencil />
+                        </Button>
+                      )}
+                      {live(r) && canReverse && r.method === 'cheque' && (
+                        <Button size="icon-sm" variant="ghost" className="text-destructive hover:bg-destructive/10 hover:text-destructive" aria-label={`Mark cheque ${r.chequeNo} bounced`} title="Cheque bounced" onClick={() => setReversing({ receipt: r, status: 'bounced' })}>
+                          <Undo2 />
+                        </Button>
+                      )}
+                      {live(r) && canReverse && (
+                        <Button size="icon-sm" variant="ghost" className="text-destructive hover:bg-destructive/10 hover:text-destructive" aria-label={`Cancel receipt ${r.receiptNo}`} title="Cancel receipt" onClick={() => setReversing({ receipt: r, status: 'cancelled' })}>
+                          <Ban />
+                        </Button>
+                      )}
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </Section>
+
+      <ConfirmDialog
+        open={posting !== null}
+        onOpenChange={(open) => !open && setPosting(null)}
+        variant="success"
+        title={posting ? `Post ${posting.receipt.receiptNo} to Cash/Bank` : ''}
+        description="Adds a Cash In to the chosen account for this receipt. The customer's balance does not change again — it was already credited when the receipt was recorded."
+        confirmLabel="Post to Cash/Bank"
+        confirmDisabled={!posting?.accountId || !posting?.date}
+        onConfirm={async () => {
+          if (!posting) return
+          await save(() => tradersService.postReceipt(posting.receipt.id, posting.accountId, posting.date), `${posting.receipt.receiptNo} posted to ${accountName(posting.accountId)}`)
+        }}
+      >
+        {posting && (
+          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+            <Field label="Amount" htmlFor="mr-post-amount">
+              <Input id="mr-post-amount" value={formatCurrency(posting.receipt.amount)} disabled />
+            </Field>
+            <Field label="Into account" htmlFor="mr-post-account">
+              <Select value={posting.accountId} onValueChange={(accountId) => setPosting({ ...posting, accountId })}>
+                <SelectTrigger id="mr-post-account"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {data.accounts.map((a) => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field label="Deposit date" htmlFor="mr-post-date">
+              <DatePicker id="mr-post-date" value={posting.date} max={todayISO()} onChange={(date) => setPosting({ ...posting, date })} />
+            </Field>
+          </div>
+        )}
+      </ConfirmDialog>
+
+      <ReasonDialog
+        open={reversing !== null}
+        onOpenChange={(open) => !open && setReversing(null)}
+        title={reversing ? (reversing.status === 'bounced' ? `Cheque bounced — ${reversing.receipt.receiptNo}?` : `Cancel ${reversing.receipt.receiptNo}?`) : ''}
+        description={
+          reversing?.receipt.status === 'posted'
+            ? "The customer's credit is reversed (their due goes back up) and the Cash In posted for this receipt is removed from the Cash & Bank Ledger. The receipt stays in the register."
+            : "The customer's credit is reversed (their due goes back up). The receipt stays in the register."
+        }
+        confirmLabel={reversing?.status === 'bounced' ? 'Mark bounced' : 'Cancel receipt'}
+        placeholder={reversing?.status === 'bounced' ? 'e.g. Insufficient funds' : 'e.g. Entered twice'}
+        requireReason={reversing?.status === 'bounced'}
+        onConfirm={async (reason) => {
+          if (!reversing) return
+          const { receipt, status } = reversing
+          await save(
+            () => (status === 'bounced' ? tradersService.bounceReceipt(receipt.id, reason) : tradersService.cancelReceipt(receipt.id, reason)),
+            status === 'bounced' ? `${receipt.receiptNo} marked bounced` : `${receipt.receiptNo} cancelled`,
+          )
+        }}
+      />
+    </div>
+  )
+}

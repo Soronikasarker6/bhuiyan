@@ -11,6 +11,7 @@ use App\Models\CustomerTransaction;
 use App\Models\Product;
 use App\Models\TraderExport;
 use App\Models\TraderImport;
+use App\Models\TraderMoneyReceipt;
 use App\Models\Transaction;
 use App\Services\AuditLogger;
 use App\Services\Traders\TradersSettings;
@@ -45,6 +46,7 @@ class TradersController extends Controller
             'imports' => TraderImport::with('payment')->orderByDesc('date')->orderByDesc('id')->get(),
             'exports' => TraderExport::with(['items', 'customer', 'ledgerEntries'])->orderByDesc('date')->orderByDesc('id')
                 ->get()->each->makeHidden('ledgerEntries'),
+            'moneyReceipts' => TraderMoneyReceipt::orderByDesc('date')->orderByDesc('id')->get(),
         ]);
     }
 

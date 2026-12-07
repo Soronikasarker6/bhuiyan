@@ -398,7 +398,7 @@ export function CashBankLedger({
   }, [buildRegisterPayload, filters, branding.csvPrefix])
 
   usePageHeader({
-    title: branding.company ? `${branding.company} — Cash & Bank Ledger` : 'Cash & Bank Ledger',
+    title: 'Cash & Bank Ledger',
     description: data.accounts.length > 0
       ? 'Receipt, payment and transfer.'
       : undefined,

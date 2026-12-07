@@ -324,7 +324,8 @@ function SheetTop({ payload, profile }: { payload: PrintPayload; profile: Compan
     : profile
   const letterName = p.name
   const letterTagline = p.tagline
-  const mark = branded ? p.logoUrl : companySeal
+  // Traders: its uploaded logo, else the bundled Traders logo (like Industry's seal).
+  const mark = branded ? p.logoUrl || tradersLogo : companySeal
   return (
     <>
       {/*

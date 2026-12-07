@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
-import { ChevronDown, ChevronRight, Coins, FileText, HandCoins, Pencil, Receipt, Trash2, Users, Wallet } from 'lucide-react'
+import { ChevronDown, ChevronRight, Coins, FileText, HandCoins, Pencil, Receipt, Search, Trash2, Users, Wallet } from 'lucide-react'
 import { Section } from '@/components/PageHeader'
 import { StatCard, StatGrid } from '@/components/StatCard'
 import { EmptyState } from '@/components/EmptyState'
@@ -42,6 +42,8 @@ export default function TradersExportPage() {
   const [to, setTo] = useState('')
   const [customerFilter, setCustomerFilter] = useState(ALL)
   const [productFilter, setProductFilter] = useState(ALL)
+  const [unitFilter, setUnitFilter] = useState(ALL)
+  const [invoiceSearch, setInvoiceSearch] = useState('')
   const [editing, setEditing] = useState<TraderExport | null>(null)
   const [cancelling, setCancelling] = useState<TraderExport | null>(null)
   const [expanded, setExpanded] = useState<string | null>(null)
@@ -64,9 +66,11 @@ export default function TradersExportPage() {
         (e) =>
           inRange(e.date, from || undefined, to || undefined) &&
           (customerFilter === ALL || e.customerId === customerFilter) &&
-          (productFilter === ALL || e.items.some((i) => i.productId === productFilter)),
+          (productFilter === ALL || e.items.some((i) => i.productId === productFilter)) &&
+          (unitFilter === ALL || e.items.some((i) => i.unit === unitFilter)) &&
+          (!invoiceSearch.trim() || e.invoiceNo.toLowerCase().includes(invoiceSearch.trim().toLowerCase())),
       ),
-    [data.exports, from, to, customerFilter, productFilter],
+    [data.exports, from, to, customerFilter, productFilter, unitFilter, invoiceSearch],
   )
   const totals = useMemo(() => exportTotals(filtered), [filtered])
   const dues = useMemo(() => customerDues(data.customers, data.customerTransactions), [data.customers, data.customerTransactions])
@@ -78,6 +82,8 @@ export default function TradersExportPage() {
     rangeLabel,
     customerFilter !== ALL ? customerName(customerFilter) : null,
     productFilter !== ALL ? productName(productFilter) : null,
+    unitFilter !== ALL ? `billed in ${unitFilter === 'ton' ? 'TON' : 'Feet'}` : null,
+    invoiceSearch.trim() ? `invoice “${invoiceSearch.trim()}”` : null,
   ].filter(Boolean).join(' · ')
   const report = () => exportReport(filtered, data.customers, data.products, { rangeLabel: filterLabel, brand, footnote: data.settings.pdfFooterNote })
 
@@ -88,7 +94,7 @@ export default function TradersExportPage() {
 
   if (loading) return <PageSkeleton />
 
-  const filtersActive = Boolean(from || to || customerFilter !== ALL || productFilter !== ALL)
+  const filtersActive = Boolean(from || to || customerFilter !== ALL || productFilter !== ALL || unitFilter !== ALL || invoiceSearch.trim())
 
   return (
     <div className="space-y-4">
@@ -125,7 +131,7 @@ export default function TradersExportPage() {
           onPdf={() => print(report())}
           onCsv={() => downloadTextFile(`bhuiyan-traders-exports-${todayISO()}.csv`, printPayloadToCsv(report()), 'text/csv;charset=utf-8;')}
         />} description={`${filtered.length} of ${data.exports.length} invoices${filtersActive ? ' · filtered' : ''}`} noPadding>
-        <div className="grid gap-2 border-b border-border bg-secondary/30 p-3 sm:grid-cols-2 xl:grid-cols-[minmax(16rem,1.2fr)_1fr_1fr_auto] [&>*]:min-w-0">
+        <div className="grid gap-2 border-b border-border bg-secondary/30 p-3 sm:grid-cols-2 xl:grid-cols-[minmax(15rem,1.2fr)_1fr_1fr_9rem_9rem_auto] [&>*]:min-w-0">
           <DateRangePicker from={from} to={to} onChange={(f, t) => { setFrom(f); setTo(t) }} aria-label="Date range" />
           <Select value={customerFilter} onValueChange={setCustomerFilter}>
             <SelectTrigger id="exp-filter-customer"><SelectValue /></SelectTrigger>
@@ -141,8 +147,20 @@ export default function TradersExportPage() {
               {data.products.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}{p.active ? '' : ' (inactive)'}</SelectItem>)}
             </SelectContent>
           </Select>
+          <Select value={unitFilter} onValueChange={setUnitFilter}>
+            <SelectTrigger id="exp-filter-unit"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL}>TON &amp; Feet</SelectItem>
+              <SelectItem value="ton">Billed in TON</SelectItem>
+              <SelectItem value="feet">Billed in Feet</SelectItem>
+            </SelectContent>
+          </Select>
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
+            <Input value={invoiceSearch} onChange={(e) => setInvoiceSearch(e.target.value)} placeholder="Invoice no." className="pl-8" aria-label="Search invoice number" />
+          </div>
           {filtersActive && (
-            <Button variant="ghost" size="sm" onClick={() => { setFrom(''); setTo(''); setCustomerFilter(ALL); setProductFilter(ALL) }}>
+            <Button variant="ghost" size="sm" onClick={() => { setFrom(''); setTo(''); setCustomerFilter(ALL); setProductFilter(ALL); setUnitFilter(ALL); setInvoiceSearch('') }}>
               Clear
             </Button>
           )}
