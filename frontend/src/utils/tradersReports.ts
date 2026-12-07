@@ -27,7 +27,9 @@ export function inRange(date: string, from?: string, to?: string): boolean {
 
 /** Customer's due: invoices minus everything received (positive = they owe). */
 export function customerDues(customers: Customer[], ledger: CustomerTransaction[]): Map<ID, number> {
-  const dues = new Map<ID, number>(customers.map((c) => [c.id, Number(c.openingBalance) || 0]))
+  // The opening balance is already an entry on the ledger (type opening_balance) —
+  // start from zero so it isn't counted twice. Same as Industry and the backend.
+  const dues = new Map<ID, number>(customers.map((c) => [c.id, 0]))
   for (const t of ledger) dues.set(t.customerId, (dues.get(t.customerId) ?? 0) + t.debit - t.credit)
   return dues
 }

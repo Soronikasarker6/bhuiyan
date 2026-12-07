@@ -14,6 +14,7 @@ import {
   TrendingUp,
   Users,
   Wallet,
+  ReceiptText,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { PERMISSIONS } from '@/constants/permissions'
@@ -280,11 +281,18 @@ export const tradersNavigation: NavItem[] = [
     permission: PERMISSIONS.TRADERS_DASHBOARD_VIEW,
   },
   {
+    label: 'Money Receipts',
+    path: '/bhuiyantraders/receipts',
+    icon: ReceiptText,
+    hint: 'Money received, posted to Cash/Bank later',
+    group: 'Finance',
+    permission: PERMISSIONS.TRADERS_RECEIPTS_VIEW,
+  },
+  {
     label: 'Cash & Bank Ledger',
     path: '/bhuiyantraders/ledger',
     icon: Wallet,
     hint: 'Receipts, payments and transfers',
-    group: 'Finance',
     permission: PERMISSIONS.TRADERS_LEDGER_VIEW,
   },
   {

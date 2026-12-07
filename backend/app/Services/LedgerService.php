@@ -307,6 +307,9 @@ class LedgerService
             if ($transaction->reference_sale_id) {
                 throw new BusinessRuleException('This entry is the amount paid on an invoice — it can only change by editing that sale.');
             }
+            if ($transaction->trader_money_receipt_id) {
+                throw new BusinessRuleException('This entry is a posted Money Receipt — cancel the receipt (or mark the cheque bounced) on the Money Receipts page.');
+            }
             if ($transaction->trader_import_id) {
                 throw new BusinessRuleException('This entry is the amount paid on an import — it can only change by editing that import.');
             }
@@ -431,6 +434,9 @@ class LedgerService
                 return;
             }
 
+            if ($transaction->trader_money_receipt_id) {
+                throw new BusinessRuleException('This entry is a posted Money Receipt — cancel the receipt (or mark the cheque bounced) on the Money Receipts page.');
+            }
             if ($transaction->trader_import_id) {
                 throw new BusinessRuleException('This entry is the amount paid on an import — remove it by editing or cancelling that import.');
             }

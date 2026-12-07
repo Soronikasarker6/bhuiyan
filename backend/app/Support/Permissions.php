@@ -146,6 +146,15 @@ class Permissions
 
     public const TRADERS_REPORTS_VIEW = 'TRADERS_REPORTS_VIEW';
 
+    /** Money Receipts: view the register; create; edit a pending one and post it to Cash/Bank; cancel / mark a cheque bounced. */
+    public const TRADERS_RECEIPTS_VIEW = 'TRADERS_RECEIPTS_VIEW';
+
+    public const TRADERS_RECEIPTS_CREATE = 'TRADERS_RECEIPTS_CREATE';
+
+    public const TRADERS_RECEIPTS_EDIT = 'TRADERS_RECEIPTS_EDIT';
+
+    public const TRADERS_RECEIPTS_DELETE = 'TRADERS_RECEIPTS_DELETE';
+
     /** Traders company profile, products, customers, accounts, categories, units/pricing, PDF preferences. */
     public const TRADERS_SETTINGS_VIEW = 'TRADERS_SETTINGS_VIEW';
 

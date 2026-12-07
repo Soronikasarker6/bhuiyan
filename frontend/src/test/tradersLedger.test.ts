@@ -127,7 +127,7 @@ describe('navigation', () => {
 
   it("has its own seven-section sidebar, used only in Traders' frame", () => {
     expect(SHELLS.traders.title).toBe('BHUIYAN TRADERS')
-    expect(tradersNavigation.map((i) => i.label)).toEqual(['Dashboard', 'Import', 'Export', 'Customers', 'Products', 'Cash & Bank Ledger', 'Reports', 'Settings'])
+    expect(tradersNavigation.map((i) => i.label)).toEqual(['Dashboard', 'Import', 'Export', 'Customers', 'Products', 'Money Receipts', 'Cash & Bank Ledger', 'Reports', 'Settings'])
     expect(tradersNavigation.every((i) => i.path.startsWith('/bhuiyantraders'))).toBe(true)
     // Every Traders page is gated by a Traders permission, never an Industry one.
     expect(tradersNavigation.every((i) => String(i.permission).startsWith('TRADERS_'))).toBe(true)

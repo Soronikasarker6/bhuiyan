@@ -179,7 +179,9 @@ class TradersFoundationTest extends TestCase
         $traders = fn (string $role) => Role::findByName($role, 'api')->permissions->pluck('name')
             ->filter(fn ($p) => str_starts_with($p, 'TRADERS_'))->sort()->values()->all();
 
-        $this->assertCount(16, $traders('Admin'));
+        $this->assertCount(20, $traders('Admin'));
+        $this->assertContains('TRADERS_RECEIPTS_EDIT', $traders('Manager'));
+        $this->assertNotContains('TRADERS_RECEIPTS_EDIT', $traders('Staff'));
         $this->assertNotContains('TRADERS_SETTINGS_EDIT', $traders('Manager'));
         $this->assertContains('TRADERS_EXPORT_DELETE', $traders('Manager'));
         $this->assertContains('TRADERS_IMPORT_CREATE', $traders('Staff'));

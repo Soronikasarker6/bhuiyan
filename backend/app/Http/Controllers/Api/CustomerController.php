@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Customer;
 use App\Models\CustomerTransaction;
+use App\Services\Traders\TradersMoneyReceiptService;
 use App\Services\AuditLogger;
 use App\Services\CustomerLedgerService;
 use App\Support\AuditAction;
@@ -43,21 +44,33 @@ class CustomerController extends Controller
             'address' => ['nullable', 'string', 'max:255'],
             'company' => ['nullable', 'string', 'max:120'],
             'opening_balance' => ['numeric'],
+            // Optional, explicit form: a positive amount that is a Due (they owe)
+            // or an Advance (paid ahead). Without a type, the sign of
+            // opening_balance decides, as before (negative = advance).
+            'opening_balance_type' => ['nullable', 'in:due,advance'],
+            'opening_balance_date' => ['nullable', 'date'],
+            'opening_balance_note' => ['nullable', 'string', 'max:255'],
             'notes' => ['nullable', 'string', 'max:500'],
             'active' => ['boolean'],
         ]);
 
         $customer = DB::transaction(function () use ($data) {
-            $customer = Customer::create($data);
-
+            $type = $data['opening_balance_type'] ?? null;
             $opening = (float) ($data['opening_balance'] ?? 0);
-            if ($opening !== 0.0) {
+            if ($type !== null) {
+                $opening = abs($opening) * ($type === 'advance' ? -1 : 1);
+            }
+            $data['opening_balance'] = $opening;
+            $customer = Customer::create(collect($data)->except(['opening_balance_type', 'opening_balance_date', 'opening_balance_note'])->all());
+
+            // One opening-balance entry per customer, written only here, at creation.
+            if ($opening !== 0.0 && ! CustomerTransaction::where('customer_id', $customer->id)->where('type', 'opening_balance')->exists()) {
                 CustomerTransaction::create([
                     'customer_id' => $customer->id,
-                    'date' => now()->toDateString(),
+                    'date' => $data['opening_balance_date'] ?? now()->toDateString(),
                     'type' => 'opening_balance',
                     'reference' => $this->ledger->nextReference('opening_balance'),
-                    'description' => 'Opening balance',
+                    'description' => trim('Opening balance ('.($opening < 0 ? 'advance' : 'due').')'.(! empty($data['opening_balance_note']) ? ' — '.$data['opening_balance_note'] : '')),
                     'debit' => max(0, $opening),
                     'credit' => $opening < 0 ? -$opening : 0,
                 ]);
@@ -155,6 +168,9 @@ class CustomerController extends Controller
             $transaction->customer_id === $customer->id && $transaction->type === 'payment' && ! $transaction->reference_sale_id,
             404
         );
+        if (TradersMoneyReceiptService::isReceiptPayment($transaction)) {
+            return response()->json(['message' => 'This payment belongs to a Money Receipt — change it on the Money Receipts page.'], 422);
+        }
 
         $data = $request->validate([
             'date' => ['required', 'date'],
@@ -178,6 +194,9 @@ class CustomerController extends Controller
             $transaction->customer_id === $customer->id && $transaction->type === 'payment' && ! $transaction->reference_sale_id,
             404
         );
+        if (TradersMoneyReceiptService::isReceiptPayment($transaction)) {
+            return response()->json(['message' => 'This payment belongs to a Money Receipt — change it on the Money Receipts page.'], 422);
+        }
 
         $reason = $request->validate(['reason' => ['nullable', 'string', 'max:255']])['reason'] ?? null;
 

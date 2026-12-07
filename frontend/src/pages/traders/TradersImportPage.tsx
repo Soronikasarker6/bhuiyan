@@ -40,7 +40,8 @@ export default function TradersImportPage() {
 
   const filtered = useMemo(() => {
     const needle = search.trim().toLowerCase()
-    return data.imports.filter((i) => inRange(i.date, from || undefined, to || undefined) && (!needle || i.boatName.toLowerCase().includes(needle)))
+    // Boat name or import reference (IMP-2026-001), combined with the date range.
+    return data.imports.filter((i) => inRange(i.date, from || undefined, to || undefined) && (!needle || i.boatName.toLowerCase().includes(needle) || (i.referenceNo ?? '').toLowerCase().includes(needle)))
   }, [data.imports, from, to, search])
   const totals = useMemo(() => importTotals(filtered), [filtered])
   const accountName = (id: string | null) => data.accounts.find((a) => a.id === id)?.name ?? '—'
@@ -48,7 +49,7 @@ export default function TradersImportPage() {
   const rangeLabel = from || to ? `${from ? formatDate(from) : '…'} – ${to ? formatDate(to) : '…'}` : 'All dates'
   const report = () =>
     importReport(filtered, {
-      rangeLabel: search ? `${rangeLabel} · boat “${search}”` : rangeLabel,
+      rangeLabel: search ? `${rangeLabel} · “${search}”` : rangeLabel,
       brand: data.profile,
       footnote: data.settings.pdfFooterNote,
     })
@@ -95,7 +96,7 @@ export default function TradersImportPage() {
         <div className="flex flex-col gap-2 border-b border-border bg-secondary/30 p-3 sm:flex-row">
           <div className="relative sm:w-64">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
-            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search boat name" className="pl-8" aria-label="Search boat name" />
+            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Boat name or reference no." className="pl-8" aria-label="Search boat name or reference number" />
           </div>
           <div className="sm:w-72">
             <DateRangePicker from={from} to={to} onChange={(f, t) => { setFrom(f); setTo(t) }} aria-label="Date range" />
@@ -113,6 +114,7 @@ export default function TradersImportPage() {
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead>Ref.</TableHead>
                 <TableHead>Date</TableHead>
                 <TableHead>Boat</TableHead>
                 <TableHead>Quantity</TableHead>
@@ -125,6 +127,7 @@ export default function TradersImportPage() {
             <TableBody>
               {filtered.map((i) => (
                 <TableRow key={i.id} data-state={editing?.id === i.id ? 'selected' : undefined}>
+                  <TableCell className="whitespace-nowrap font-mono text-xs">{i.referenceNo ?? '—'}</TableCell>
                   <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(i.date)}</TableCell>
                   <TableCell className="font-medium">{i.boatName}</TableCell>
                   <TableCell>

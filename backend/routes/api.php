@@ -20,6 +20,7 @@ use App\Http\Controllers\Api\ProductStockController;
 use App\Http\Controllers\Api\RawMaterialController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\RoleController;
+use App\Http\Controllers\Api\TraderMoneyReceiptController;
 use App\Http\Controllers\Api\SaleController;
 use App\Http\Controllers\Api\ShipmentController;
 use App\Http\Controllers\Api\ShipmentCycleController;
@@ -220,6 +221,15 @@ Route::middleware(['auth:sanctum', 'company:industry', 'account'])->group(functi
         Route::delete('users/{user}', [UserController::class, 'destroy'])->middleware('permission:'.P::TRADERS_SETTINGS_EDIT);
         Route::post('users/{user}/toggle-active', [UserController::class, 'toggleActive'])->middleware('permission:'.P::TRADERS_SETTINGS_EDIT);
         Route::post('users/{user}/reset-password', [UserController::class, 'resetPassword'])->middleware('permission:'.P::TRADERS_SETTINGS_EDIT);
+
+        // Money Receipts: credit the customer now, reach Cash & Bank only when posted.
+        Route::get('money-receipts', [TraderMoneyReceiptController::class, 'index'])->middleware('permission:'.P::TRADERS_RECEIPTS_VIEW);
+        Route::get('money-receipts/next-no', [TraderMoneyReceiptController::class, 'nextNo'])->middleware('permission:'.P::TRADERS_RECEIPTS_CREATE);
+        Route::post('money-receipts', [TraderMoneyReceiptController::class, 'store'])->middleware('permission:'.P::TRADERS_RECEIPTS_CREATE);
+        Route::put('money-receipts/{receipt}', [TraderMoneyReceiptController::class, 'update'])->middleware('permission:'.P::TRADERS_RECEIPTS_EDIT);
+        Route::post('money-receipts/{receipt}/post', [TraderMoneyReceiptController::class, 'post'])->middleware('permission:'.P::TRADERS_RECEIPTS_EDIT);
+        Route::post('money-receipts/{receipt}/cancel', [TraderMoneyReceiptController::class, 'cancel'])->middleware('permission:'.P::TRADERS_RECEIPTS_DELETE);
+        Route::post('money-receipts/{receipt}/bounce', [TraderMoneyReceiptController::class, 'bounce'])->middleware('permission:'.P::TRADERS_RECEIPTS_DELETE);
 
         Route::get('bootstrap', [TradersController::class, 'bootstrap'])
             ->middleware('permission:'.P::TRADERS_DASHBOARD_VIEW);

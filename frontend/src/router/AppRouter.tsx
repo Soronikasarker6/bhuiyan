@@ -52,6 +52,7 @@ const TradersExportPage = lazy(() => import('@/pages/traders/TradersExportPage')
 const TradersProductsPage = lazy(() => import('@/pages/traders/TradersProductsPage'))
 const TradersCustomersPage = lazy(() => import('@/pages/traders/TradersCustomersPage'))
 const TradersReportsPage = lazy(() => import('@/pages/traders/TradersReportsPage'))
+const TradersMoneyReceiptsPage = lazy(() => import('@/pages/traders/TradersMoneyReceiptsPage'))
 const TradersSettingsPage = lazy(() => import('@/pages/traders/TradersSettingsPage'))
 
 const PUBLIC_TITLE = 'Bhuiyan Industry — Limestone Manufacturer in Demra, Dhaka'
@@ -186,6 +187,7 @@ export function AppRouter() {
             <Route path="/bhuiyantraders/customers" element={<Page permission={PERMISSIONS.TRADERS_EXPORT_VIEW}><TradersCustomersPage /></Page>} />
             <Route path="/bhuiyantraders/products" element={<Page permission={PERMISSIONS.TRADERS_DASHBOARD_VIEW}><TradersProductsPage /></Page>} />
             <Route path="/bhuiyantraders/ledger" element={<Page permission={PERMISSIONS.TRADERS_LEDGER_VIEW}><TradersLedgerPage /></Page>} />
+            <Route path="/bhuiyantraders/receipts" element={<Page permission={PERMISSIONS.TRADERS_RECEIPTS_VIEW}><TradersMoneyReceiptsPage /></Page>} />
             <Route path="/bhuiyantraders/reports" element={<Page permission={PERMISSIONS.TRADERS_REPORTS_VIEW}><TradersReportsPage /></Page>} />
             <Route path="/bhuiyantraders/settings" element={<Page permission={PERMISSIONS.TRADERS_SETTINGS_VIEW}><TradersSettingsPage /></Page>} />
           </Route>

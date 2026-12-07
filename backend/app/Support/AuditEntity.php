@@ -61,6 +61,8 @@ class AuditEntity
 
     public const TRADER_PRODUCT = 'TraderProduct';
 
+    public const TRADER_MONEY_RECEIPT = 'TraderMoneyReceipt';
+
     /** entity_type => the module label the Audit History screen shows. */
     public const MODULES = [
         self::CASH_TRANSACTION => 'Cash & Bank Ledger',
@@ -85,6 +87,7 @@ class AuditEntity
         self::TRADER_IMPORT => 'Bhuiyan Traders — Import',
         self::TRADER_EXPORT => 'Bhuiyan Traders — Export',
         self::TRADER_PRODUCT => 'Bhuiyan Traders — Products',
+        self::TRADER_MONEY_RECEIPT => 'Bhuiyan Traders — Money Receipt',
     ];
 
     public static function moduleFor(string $entityType): string

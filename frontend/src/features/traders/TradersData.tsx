@@ -27,6 +27,7 @@ const EMPTY: TradersData = {
   customerTransactions: [],
   imports: [],
   exports: [],
+  moneyReceipts: [],
 }
 
 function errorMessage(error: unknown): string | undefined {

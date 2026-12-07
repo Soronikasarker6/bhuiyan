@@ -13,7 +13,7 @@ class TraderImport extends Model
     use BelongsToCompany, SoftDeletes;
 
     protected $fillable = [
-        'date', 'boat_name', 'unit', 'ton', 'feet', 'ton_estimated', 'feet_estimated',
+        'reference_no', 'date', 'boat_name', 'unit', 'ton', 'feet', 'ton_estimated', 'feet_estimated',
         'price_per_ton', 'price_per_feet', 'total', 'feet_per_ton', 'notes', 'voided_by_user_id', 'void_reason',
     ];
 

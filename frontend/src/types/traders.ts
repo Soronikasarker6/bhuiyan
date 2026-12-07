@@ -31,6 +31,8 @@ export interface TraderQuantity {
 
 export interface TraderImport extends TraderQuantity {
   id: ID
+  /** IMP-<year>-<nnn>, given by the server. */
+  referenceNo?: string | null
   date: ISODate
   boatName: string
   pricePerTon: number | null
@@ -61,6 +63,35 @@ export interface TraderExport {
   paidAccountId: ID | null
   notes?: string | null
   items: TraderExportItem[]
+  createdAt: string
+  updatedAt?: string
+}
+
+export type MoneyReceiptMethod = 'cash' | 'cheque'
+/** pending = recorded, not yet in any account; posted = in Cash/Bank; cancelled; bounced (cheque not honoured). */
+export type MoneyReceiptStatus = 'pending' | 'posted' | 'cancelled' | 'bounced'
+
+/**
+ * Money a customer handed over. It credits the customer at once (one
+ * customer payment, `customerTransactionId`) but reaches the Cash & Bank
+ * Ledger only when posted. Cancelled / bounced receipts reverse that payment.
+ */
+export interface TraderMoneyReceipt {
+  id: ID
+  receiptNo: string
+  date: ISODate
+  customerId: ID
+  description?: string | null
+  amount: number
+  method: MoneyReceiptMethod
+  bankName?: string | null
+  chequeNo?: string | null
+  chequeDate?: ISODate | null
+  status: MoneyReceiptStatus
+  customerTransactionId?: ID | null
+  postedAccountId?: ID | null
+  postedDate?: ISODate | null
+  statusReason?: string | null
   createdAt: string
   updatedAt?: string
 }

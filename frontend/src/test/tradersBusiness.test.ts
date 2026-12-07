@@ -146,6 +146,14 @@ describe('Traders report figures', () => {
     ])
   })
 
+  it('counts an opening balance once — it is already a ledger entry', () => {
+    const withOpening = [{ ...customers[0], openingBalance: 12000 }]
+    const rows = [{ id: 'o1', customerId: 'c1', date: '2026-01-01', type: 'opening_balance', reference: 'OPN-001', description: 'Opening balance', debit: 12000, credit: 0, createdAt: '' }] as never
+    expect(customerDues(withOpening, rows).get('c1')).toBe(12000)
+    const advance = [{ id: 'o2', customerId: 'c1', date: '2026-01-01', type: 'opening_balance', reference: 'OPN-002', description: 'Opening balance', debit: 0, credit: 3000, createdAt: '' }] as never
+    expect(customerDues([{ ...customers[0], openingBalance: -3000 }], advance).get('c1')).toBe(-3000)
+  })
+
   it('import report marks estimates and prices each row in its billed unit', () => {
     const p = importReport(imports, opts)
     expect(p.brand?.name).toBe('BHUIYAN TRADERS')
