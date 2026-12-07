@@ -113,7 +113,7 @@ export default function TradersMoneyReceiptsPage() {
     }
   }, [filtered])
 
-  usePageHeader({ title: 'Money Receipts', description: 'Money received from customers. It reaches Cash & Bank only when posted.' })
+  usePageHeader({ title: 'Money Receipts', description: 'Money received from customers.' })
 
   if (loading) return <PageSkeleton />
 
