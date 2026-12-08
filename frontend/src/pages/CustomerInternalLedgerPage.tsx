@@ -237,7 +237,7 @@ export default function CustomerInternalLedgerPage() {
     // Add Entry lives on the ledger's own header, next to the book it writes
     // into, rather than up here — see the Section below. Export stays: it acts
     // on the whole page, filters included.
-    actions: <ExportMenu onCsv={exportCsv} onPdf={exportPdf} disabled={rows.length === 0} />,
+    actions: <ExportMenu variant="default" onCsv={exportCsv} onPdf={exportPdf} disabled={rows.length === 0} />,
   })
 
   if (loading || customersLoading) return <PageSkeleton />

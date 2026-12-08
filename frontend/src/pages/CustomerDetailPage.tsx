@@ -124,7 +124,7 @@ export default function CustomerDetailPage() {
       customer && ([customer.company, customer.phone, customer.address].filter(Boolean).join(' · ') || 'No contact details on file'),
     actions: customer && (
       <div className="flex gap-2">
-        <ExportMenu onCsv={exportStatementCsv} onPdf={exportStatementPdf} disabled={statementRows.length === 0} />
+        <ExportMenu variant="default" onCsv={exportStatementCsv} onPdf={exportStatementPdf} disabled={statementRows.length === 0} />
         {canEdit && (
           <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
             <Pencil />

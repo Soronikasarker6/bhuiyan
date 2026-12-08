@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useState } from 'react'
 import { Lock, Search, Trash2, TriangleAlert, Undo2 } from 'lucide-react'
 import type { WastageRow } from '@/types'
@@ -18,6 +19,7 @@ import { formatDate, formatNumber, formatTons } from '@/utils/format'
 export function WastageTable({
   rows,
   onDelete,
+  headerActions,
   lockReason = () => undefined,
   onReverse,
 }: {
@@ -31,6 +33,8 @@ export function WastageTable({
   lockReason?: (row: WastageRow) => string | undefined
   /** Admin correction for a locked entry — see InventoryService::reverseConsumption(). */
   onReverse?: (row: WastageRow, input: { reason: string; date: string }) => Promise<void>
+  /** Extra controls placed before the search field — the page's type filter and New button. */
+  headerActions?: ReactNode
 }) {
   const canDelete = usePermission(PERMISSIONS.RAW_MATERIAL_DELETE)
   const canReverse = usePermission(PERMISSIONS.RAW_MATERIAL_REVERSE) && onReverse !== undefined
@@ -57,6 +61,8 @@ export function WastageTable({
       title="Wastage register"
       description={`${rows.length} entries · deducted from raw material stock`}
       actions={
+        <div className="flex flex-wrap items-center gap-2">
+        {headerActions}
         <div className="relative">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -65,6 +71,7 @@ export function WastageTable({
             placeholder="Search product, reason…"
             className="h-8 w-52 pl-8 text-xs"
           />
+        </div>
         </div>
       }
       noPadding

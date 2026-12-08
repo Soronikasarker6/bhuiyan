@@ -403,7 +403,7 @@ export function CashBankLedger({
       ? 'Receipt, payment and transfer.'
       : undefined,
     actions: data.accounts.length > 0 && !branding.exportInRegister && (
-      <ExportMenu onCsv={exportRegisterCsv} onPdf={printRegister} disabled={data.transactions.length === 0} />
+      <ExportMenu variant="default" onCsv={exportRegisterCsv} onPdf={printRegister} disabled={data.transactions.length === 0} />
     ),
   })
 

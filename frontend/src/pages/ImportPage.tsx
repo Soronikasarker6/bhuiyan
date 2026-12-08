@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Factory, Package, Scale, TriangleAlert } from 'lucide-react'
+import { Factory, Package, Plus, Scale, TriangleAlert } from 'lucide-react'
 import { toast } from 'sonner'
 import { Section } from '@/components/PageHeader'
 import { StatCard, StatGrid } from '@/components/StatCard'
@@ -65,6 +65,8 @@ export default function ImportPage() {
   const canCreate = usePermission(PERMISSIONS.RAW_MATERIAL_CREATE)
   const [productFilter, setProductFilter] = useState(ALL)
   const [activeTab, setActiveTab] = useState('imports')
+  const [newImportOpen, setNewImportOpen] = useState(false)
+  const [newWastageOpen, setNewWastageOpen] = useState(false)
   const [editingImport, setEditingImport] = useState<ImportRow | null>(null)
   // §6 — an optional reporting window over the register and the stock figures.
   // Empty by default, so the page opens on the all-time position.
@@ -280,6 +282,7 @@ export default function ImportPage() {
           description: `Net weight ${formatNumber(net)} kg (${formatTons(net / 1000)} Ton)`,
         })
       }
+      return ok
     },
     [data.rawMaterialImports, data.shipmentCycles, update, updateMany],
   )
@@ -346,6 +349,7 @@ export default function ImportPage() {
 
       const ok = await update('wastageEntries', [entry, ...data.wastageEntries])
       if (ok) toast.success('Wastage recorded', { description: `${formatNumber(values.quantityKg)} kg deducted from available stock` })
+      return ok
     },
     [data.wastageEntries, update],
   )
@@ -486,9 +490,20 @@ export default function ImportPage() {
       ? 'Limestone received from a ship, weighed gross and tare — net weight is worked out for you.'
       : undefined,
     actions: data.products.length > 0 && (
-      <ExportMenu onCsv={exportRegisterCsv} onPdf={printRegister} disabled={rows.length === 0} />
+      <ExportMenu variant="default" onCsv={exportRegisterCsv} onPdf={printRegister} disabled={rows.length === 0} />
     ),
   })
+
+  // One type filter, shown in whichever register header is active — same state, same filtering as before.
+  const typeFilter = (
+    <Select value={productFilter} onValueChange={setProductFilter}>
+      <SelectTrigger className="h-8 w-40 text-xs" aria-label="Filter by type"><SelectValue placeholder="All types" /></SelectTrigger>
+      <SelectContent>
+        <SelectItem value={ALL}>All types</SelectItem>
+        {products.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
+      </SelectContent>
+    </Select>
+  )
 
   if (loading) return <PageSkeleton />
 
@@ -604,53 +619,50 @@ export default function ImportPage() {
       )}
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <TabsList>
-            <TabsTrigger value="imports">Imports</TabsTrigger>
-            <TabsTrigger value="wastage">Wastage</TabsTrigger>
-            <TabsTrigger value="history">Shipment History</TabsTrigger>
-          </TabsList>
+        <TabsList className="mb-4">
+          <TabsTrigger value="imports">Imports</TabsTrigger>
+          <TabsTrigger value="wastage">Wastage</TabsTrigger>
+          <TabsTrigger value="history">Shipment History</TabsTrigger>
+        </TabsList>
 
-          <div className="flex items-center gap-2">
-            <span className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">Type</span>
-            <Select value={productFilter} onValueChange={setProductFilter}>
-              <SelectTrigger className="w-full sm:w-48"><SelectValue placeholder="All types" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ALL}>All types</SelectItem>
-                {products.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-
-        <TabsContent value="imports" className="space-y-4">
-          {canCreate && (
-            <ImportEntryForm
-              products={products}
-              pricesForProduct={pricesForProduct}
-              shipNames={shipNames}
-              truckNos={truckNos}
-              onSubmit={addEntry}
-            />
-          )}
+        <TabsContent value="imports">
           <ImportTable
             rows={rows}
             cycleStatusOf={(shipmentId) => data.shipmentCycles.find((c) => c.id === shipmentId)?.status}
             onDelete={deleteEntry}
             onEdit={setEditingImport}
+            headerActions={
+              <>
+                {canCreate && (
+                  <Button size="sm" onClick={() => setNewImportOpen(true)}>
+                    <Plus />
+                    New Import
+                  </Button>
+                )}
+                {typeFilter}
+              </>
+            }
           />
         </TabsContent>
 
-        <TabsContent value="wastage" className="space-y-4">
-          {canCreate && (
-            <WastageForm
-              products={products}
-              availableTon={wastageAvailableTon}
-              cycleClosed={wastageCycleClosed}
-              onSubmit={addWastage}
-            />
-          )}
-          <WastageTable rows={wastageRows} onDelete={deleteWastage} lockReason={wastageLockReason} onReverse={reverseWastage} />
+        <TabsContent value="wastage">
+          <WastageTable
+            rows={wastageRows}
+            onDelete={deleteWastage}
+            lockReason={wastageLockReason}
+            onReverse={reverseWastage}
+            headerActions={
+              <>
+                {canCreate && (
+                  <Button size="sm" variant="destructive" onClick={() => setNewWastageOpen(true)}>
+                    <Plus />
+                    New Wastage
+                  </Button>
+                )}
+                {typeFilter}
+              </>
+            }
+          />
         </TabsContent>
 
         <TabsContent value="history">
@@ -659,9 +671,32 @@ export default function ImportPage() {
             onClose={closeShipment}
             onReopen={reopenShipment}
             onDownload={downloadShipmentHistory}
+            headerActions={typeFilter}
           />
         </TabsContent>
       </Tabs>
+
+      {canCreate && (
+        <>
+          <ImportEntryForm
+            open={newImportOpen}
+            onOpenChange={setNewImportOpen}
+            products={products}
+            pricesForProduct={pricesForProduct}
+            shipNames={shipNames}
+            truckNos={truckNos}
+            onSubmit={addEntry}
+          />
+          <WastageForm
+            open={newWastageOpen}
+            onOpenChange={setNewWastageOpen}
+            products={products}
+            availableTon={wastageAvailableTon}
+            cycleClosed={wastageCycleClosed}
+            onSubmit={addWastage}
+          />
+        </>
+      )}
 
       <EditImportDialog
         row={editingImport}

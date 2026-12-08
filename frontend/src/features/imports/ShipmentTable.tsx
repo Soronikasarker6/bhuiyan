@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useState } from 'react'
 import { Download, Lock, LockOpen, Search, Ship } from 'lucide-react'
 import type { ShipmentCycleRow } from '@/types'
@@ -49,12 +50,15 @@ export function ShipmentTable({
   onClose,
   onReopen,
   onDownload,
+  headerActions,
 }: {
   rows: ShipmentCycleRow[]
   onClose: (row: ShipmentCycleRow) => void | Promise<void>
   onReopen: (row: ShipmentCycleRow, reason: string) => void | Promise<void>
   /** The full import history behind one cycle, as a printable/downloadable document (§9). */
   onDownload: (row: ShipmentCycleRow) => void
+  /** Extra controls placed before the search field — the page's type filter. */
+  headerActions?: ReactNode
 }) {
   const canEdit = usePermission(PERMISSIONS.RAW_MATERIAL_EDIT)
   const canReopen = usePermission(PERMISSIONS.RAW_MATERIAL_REOPEN)
@@ -86,6 +90,8 @@ export function ShipmentTable({
       title="Shipment history"
       description={`${rows.length} shipment cycle${rows.length === 1 ? '' : 's'} · every import while one is open counts toward it`}
       actions={
+        <div className="flex flex-wrap items-center gap-2">
+        {headerActions}
         <div className="relative">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -97,6 +103,7 @@ export function ShipmentTable({
             placeholder="Search shipment, material…"
             className="h-8 w-52 pl-8 text-xs"
           />
+        </div>
         </div>
       }
       noPadding

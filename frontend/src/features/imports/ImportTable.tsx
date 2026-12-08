@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useState } from 'react'
 import { Factory, Lock, Pencil, Search, Trash2 } from 'lucide-react'
 import type { ImportRow, ShipmentStatus } from '@/types'
@@ -28,6 +29,7 @@ export function ImportTable({
   rows,
   cycleStatusOf,
   onDelete,
+  headerActions,
   onEdit,
 }: {
   rows: ImportRow[]
@@ -35,6 +37,8 @@ export function ImportTable({
   cycleStatusOf: (shipmentId: string) => ShipmentStatus | undefined
   onDelete: (id: string) => void | Promise<void>
   onEdit: (row: ImportRow) => void
+  /** Extra controls placed before the search field — the page's type filter and New button. */
+  headerActions?: ReactNode
 }) {
   const canDelete = usePermission(PERMISSIONS.RAW_MATERIAL_DELETE)
   const canEdit = usePermission(PERMISSIONS.RAW_MATERIAL_EDIT)
@@ -66,6 +70,8 @@ export function ImportTable({
       title="Raw material import register"
       description={`${rows.length} entries · net weight is always gross − tare`}
       actions={
+        <div className="flex flex-wrap items-center gap-2">
+        {headerActions}
         <div className="relative">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -77,6 +83,7 @@ export function ImportTable({
             placeholder="Search product, ship, truck…"
             className="h-8 w-52 pl-8 text-xs"
           />
+        </div>
         </div>
       }
       noPadding

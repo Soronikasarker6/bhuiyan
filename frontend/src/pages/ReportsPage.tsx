@@ -1256,6 +1256,7 @@ export default function ReportsPage() {
                       onCsv={() => exportCsv(report)}
                       onPdf={() => print(report.build())}
                       disabled={report.count === 0}
+                      className="border border-primary-700"
                     />
                   </div>
                 </div>

@@ -5,7 +5,9 @@ import { z } from 'zod'
 import { Plus, Scale } from 'lucide-react'
 import { MessageStrip } from '@ui5/webcomponents-react/MessageStrip'
 import type { Product } from '@/types'
-import { Section } from '@/components/PageHeader'
+import { Dialog } from '@ui5/webcomponents-react/Dialog'
+import { Bar } from '@ui5/webcomponents-react/Bar'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Field } from '@/components/Field'
 import { Button } from '@/components/ui/button'
 import { Input, Textarea } from '@/components/ui/input'
@@ -62,15 +64,20 @@ export function ImportEntryForm({
   pricesForProduct,
   shipNames,
   truckNos,
+  open,
+  onOpenChange,
   onSubmit,
 }: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
   products: Product[]
   /** Every distinct price/ton previously used for this product, newest first. */
   pricesForProduct: (productId: string) => number[]
   /** Every distinct Ship Name / Truck No. previously used, newest first (§14–§16) — never product-scoped. */
   shipNames: string[]
   truckNos: string[]
-  onSubmit: (values: ImportSubmit) => void | Promise<void>
+  /** Resolve `false` when the save failed — the dialog then stays open with what was typed. */
+  onSubmit: (values: ImportSubmit) => boolean | void | Promise<boolean | void>
 }) {
   const {
     register,
@@ -78,7 +85,7 @@ export function ImportEntryForm({
     watch,
     setValue,
     reset,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<ImportFormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -120,8 +127,12 @@ export function ImportEntryForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [productId])
 
+  const [confirmDiscard, setConfirmDiscard] = useState(false)
+
   const submit = handleSubmit(async (values) => {
-    await onSubmit(values as ImportSubmit)
+    const ok = await onSubmit(values as ImportSubmit)
+    if (ok === false) return
+    onOpenChange(false)
     reset({
       date: values.date,
       productId: values.productId,
@@ -136,9 +147,50 @@ export function ImportEntryForm({
     setPriceSeed((n) => n + 1)
   })
 
+  // Closing never happens mid-save, and a half-typed receipt is never thrown away silently.
+  const requestClose = () => {
+    if (isSubmitting) return
+    if (isDirty) setConfirmDiscard(true)
+    else onOpenChange(false)
+  }
+  const discard = () => {
+    reset()
+    setPriceSeed((n) => n + 1)
+    setConfirmDiscard(false)
+    onOpenChange(false)
+  }
+
   return (
-    <Section title="New import entry" description="Weighbridge in, weighbridge out — net weight is worked out for you.">
-      <form onSubmit={submit} noValidate>
+    <>
+    <Dialog
+      open={open}
+      headerText="New import entry"
+      onBeforeClose={(e) => {
+        // Escape goes through the same guard as Cancel; a programmatic close (open → false) is let through.
+        if (!e.detail.escPressed) return
+        e.preventDefault()
+        requestClose()
+      }}
+      className="w-[calc(100vw-2rem)] max-w-2xl"
+      footer={
+        <Bar
+          design="Footer"
+          endContent={
+            <>
+              <Button variant="ghost" onClick={requestClose} disabled={isSubmitting}>
+                Cancel
+              </Button>
+              <Button loading={isSubmitting} disabled={products.length === 0} onClick={submit}>
+                <Plus />
+                Record import
+              </Button>
+            </>
+          }
+        />
+      }
+    >
+      <form onSubmit={submit} noValidate className="p-1">
+        <p className="mb-4 text-xs text-muted-foreground">Weighbridge in, weighbridge out — net weight is worked out for you.</p>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Date" error={errors.date?.message} htmlFor="imp-date">
             <DatePicker id="imp-date" max={todayISO()} value={watch('date')} onChange={(v) => setValue('date', v)} />
@@ -252,10 +304,8 @@ export function ImportEntryForm({
           </Field>
         </div>
 
-        <Button type="submit" size="lg" className="mt-4 w-full" loading={isSubmitting} disabled={products.length === 0}>
-          <Plus />
-          Record import
-        </Button>
+        {/* Enter in a field still submits; the visible button lives in the footer. */}
+        <button type="submit" hidden />
 
         {products.length === 0 && (
           <p className="mt-2 text-center text-xs text-muted-foreground">
@@ -263,6 +313,16 @@ export function ImportEntryForm({
           </p>
         )}
       </form>
-    </Section>
+    </Dialog>
+    <ConfirmDialog
+      open={confirmDiscard}
+      onOpenChange={setConfirmDiscard}
+      title="Discard this import entry?"
+      description="What you have typed so far will be lost. Nothing has been recorded yet."
+      confirmLabel="Discard"
+      cancelLabel="Keep editing"
+      onConfirm={discard}
+    />
+    </>
   )
 }

@@ -545,7 +545,7 @@ export default function SalesPage() {
     description: data.customers.length > 0 ? 'Who bought what, at what rate, and on which truck.' : undefined,
     actions:
       data.customers.length > 0 ? (
-        <ExportMenu
+        <ExportMenu variant="default"
           label="Export register"
           onCsv={exportRegisterCsv}
           onPdf={exportRegisterPdf}

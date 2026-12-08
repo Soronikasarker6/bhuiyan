@@ -193,7 +193,7 @@ export default function CustomerLedgerPage() {
   usePageHeader({
     title: 'Customer Ledger',
     description: 'Every sale and payment, across every customer — a running balance, like a bank statement.',
-    actions: <ExportMenu onCsv={exportStatementCsv} onPdf={exportStatementPdf} disabled={statementRows.length === 0} />,
+    actions: <ExportMenu variant="default" onCsv={exportStatementCsv} onPdf={exportStatementPdf} disabled={statementRows.length === 0} />,
   })
 
   if (loading) return <PageSkeleton />
