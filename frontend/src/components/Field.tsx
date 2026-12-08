@@ -12,18 +12,26 @@ export function Field({
   htmlFor,
   error,
   hint,
+  required = false,
   children,
 }: {
   label: string
   htmlFor?: string
   error?: string
   hint?: string
+  /** Marks the label with a red asterisk. Display only — validation stays with the form. */
+  required?: boolean
   children: ReactNode
 }) {
   return (
     <div>
       <Label htmlFor={htmlFor} className="mb-1.5 block">
         {label}
+        {required && (
+          <span className="ml-0.5 text-destructive" aria-hidden>
+            *
+          </span>
+        )}
       </Label>
       {children}
       {error ? (

@@ -192,11 +192,11 @@ export function ImportEntryForm({
       <form onSubmit={submit} noValidate className="p-1">
         <p className="mb-4 text-xs text-muted-foreground">Weighbridge in, weighbridge out — net weight is worked out for you.</p>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Date" error={errors.date?.message} htmlFor="imp-date">
+          <Field required label="Date" error={errors.date?.message} htmlFor="imp-date">
             <DatePicker id="imp-date" max={todayISO()} value={watch('date')} onChange={(v) => setValue('date', v)} />
           </Field>
 
-          <Field label="Limestone / Product" error={errors.productId?.message} htmlFor="imp-product">
+          <Field required label="Limestone / Product" error={errors.productId?.message} htmlFor="imp-product">
             <Select value={productId} onValueChange={(value) => setValue('productId', value)}>
               <SelectTrigger id="imp-product" className="field-highlight">
                 <SelectValue placeholder="Choose a product" />
@@ -235,7 +235,7 @@ export function ImportEntryForm({
         </div>
 
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <Field label="Gross weight (kg)" error={errors.grossWeightKg?.message} htmlFor="imp-gross">
+          <Field required label="Gross weight (kg)" error={errors.grossWeightKg?.message} htmlFor="imp-gross">
             <Input
               id="imp-gross"
               type="number"
@@ -246,7 +246,7 @@ export function ImportEntryForm({
             />
           </Field>
 
-          <Field label="Tare weight (kg)" error={errors.tareWeightKg?.message} htmlFor="imp-tare">
+          <Field required label="Tare weight (kg)" error={errors.tareWeightKg?.message} htmlFor="imp-tare">
             <Input
               id="imp-tare"
               type="number"

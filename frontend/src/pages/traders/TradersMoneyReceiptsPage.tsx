@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Ban, Coins, FileText, Landmark, Pencil, ReceiptText, Save, Search, Undo2, X } from 'lucide-react'
+import { Ban, Coins, FileText, Landmark, Pencil, Plus, ReceiptText, Save, Search, Undo2 } from 'lucide-react'
+import { Dialog } from '@ui5/webcomponents-react/Dialog'
+import { Bar } from '@ui5/webcomponents-react/Bar'
 import { Section } from '@/components/PageHeader'
 import { StatCard, StatGrid } from '@/components/StatCard'
 import { EmptyState } from '@/components/EmptyState'
@@ -26,6 +28,8 @@ import { amountToWords } from '@/utils/amountInWords'
 import { downloadTextFile } from '@/utils/download'
 import { formatCurrency, formatDate, todayISO } from '@/utils/format'
 import { inRange } from '@/utils/tradersReports'
+import { cn } from '@/utils/cn'
+import styles from '@/features/traders/traders.module.css'
 
 const ALL = '__all__'
 
@@ -69,6 +73,8 @@ export default function TradersMoneyReceiptsPage() {
   const [editing, setEditing] = useState<TraderMoneyReceipt | null>(null)
   const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({})
   const [busy, setBusy] = useState(false)
+  const [formOpen, setFormOpen] = useState(false)
+  const [confirmDiscard, setConfirmDiscard] = useState(false)
   const [nextNo, setNextNo] = useState('')
 
   const [search, setSearch] = useState('')
@@ -124,13 +130,27 @@ export default function TradersMoneyReceiptsPage() {
       date: r.date, customerId: r.customerId, description: r.description ?? '', amount: String(r.amount), method: r.method,
       bankName: r.bankName ?? '', chequeNo: r.chequeNo ?? '', chequeDate: r.chequeDate ?? todayISO(),
     })
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    setFormOpen(true)
   }
 
-  const resetForm = () => { setEditing(null); setErrors({}); setForm(blank()) }
+  const resetForm = () => { setEditing(null); setErrors({}); setForm(blank()); setFormOpen(false) }
+  const startNew = () => { setEditing(null); setErrors({}); setForm(blank()); setFormOpen(true) }
 
-  const submit = async (event: React.FormEvent) => {
-    event.preventDefault()
+  // Anything typed into a new receipt, or any change to one being edited, is worth a prompt before it is thrown away.
+  const formDirty = (() => {
+    const base: FormState = editing
+      ? { date: editing.date, customerId: editing.customerId, description: editing.description ?? '', amount: String(editing.amount), method: editing.method, bankName: editing.bankName ?? '', chequeNo: editing.chequeNo ?? '', chequeDate: editing.chequeDate ?? form.chequeDate }
+      : { ...blank(), date: form.date, chequeDate: form.chequeDate }
+    return (Object.keys(base) as (keyof FormState)[]).some((k) => base[k] !== form[k])
+  })()
+  const requestClose = () => {
+    if (busy) return
+    if (formDirty) setConfirmDiscard(true)
+    else resetForm()
+  }
+
+  const submit = async (event?: { preventDefault: () => void }) => {
+    event?.preventDefault()
     const next: typeof errors = {}
     if (!form.customerId) next.customerId = 'Choose the customer'
     if (!(Number(form.amount) > 0)) next.amount = 'Enter the amount received'
@@ -230,70 +250,130 @@ export default function TradersMoneyReceiptsPage() {
       </StatGrid>
 
       {showForm && (
-        <Section
-          title={editing ? `Edit receipt — ${editing.receiptNo}` : `New money receipt${nextNo ? ` — ${nextNo}` : ''}`}
-          description="Credits the customer now. The amount is added to the Cash & Bank Ledger only when you post it."
-          icon={ReceiptText}
-          actions={editing ? <Button variant="ghost" size="sm" onClick={resetForm}><X />Cancel edit</Button> : undefined}
+        <Dialog
+          open={formOpen}
+          headerText={editing ? `Edit receipt — ${editing.receiptNo}` : `New money receipt${nextNo ? ` — ${nextNo}` : ''}`}
+          onBeforeClose={(e) => {
+            // Escape goes through the same guard as Cancel; a programmatic close (open → false) is let through.
+            if (!e.detail.escPressed) return
+            e.preventDefault()
+            requestClose()
+          }}
+          className="w-[calc(100vw-2rem)] max-w-3xl"
+          footer={
+            <Bar
+              design="Footer"
+              endContent={
+                <>
+                  <Button variant="ghost" onClick={requestClose} disabled={busy}>
+                    Cancel
+                  </Button>
+                  <Button loading={busy} onClick={submit}>
+                    <Save />
+                    {editing ? 'Save receipt' : `Record receipt${Number(form.amount) > 0 ? ` — ${formatCurrency(Number(form.amount))}` : ''}`}
+                  </Button>
+                </>
+              }
+            />
+          }
         >
-          <form onSubmit={submit} noValidate className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <Field label="Date" htmlFor="mr-date" error={errors.date}>
-              <DatePicker id="mr-date" value={form.date} max={todayISO()} onChange={(date) => setForm({ ...form, date })} />
-            </Field>
-            <Field label="Customer" htmlFor="mr-customer" error={errors.customerId} hint={editing ? 'The customer of a receipt cannot change' : undefined}>
-              <Select value={form.customerId} onValueChange={(customerId) => setForm({ ...form, customerId })} disabled={Boolean(editing)}>
-                <SelectTrigger id="mr-customer"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="">Choose a customer</SelectItem>
-                  {data.customers.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}{c.company ? ` - ${c.company}` : ''}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </Field>
-            <Field label="Amount (৳)" htmlFor="mr-amount" error={errors.amount}>
-              <Input id="mr-amount" type="number" inputMode="decimal" min={0} step="any" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
-            </Field>
-            <Field label="Payment method" htmlFor="mr-method">
-              <Select value={form.method} onValueChange={(method) => setForm({ ...form, method: method as MoneyReceiptMethod })}>
-                <SelectTrigger id="mr-method"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="cash">Cash</SelectItem>
-                  <SelectItem value="cheque">Cheque</SelectItem>
-                </SelectContent>
-              </Select>
-            </Field>
-            {form.method === 'cheque' && (
-              <>
-                <Field label="Bank name" htmlFor="mr-bank" error={errors.bankName}>
-                  <Input id="mr-bank" value={form.bankName} onChange={(e) => setForm({ ...form, bankName: e.target.value })} placeholder="Eastern Bank" />
+          <p className="mb-5 px-1 text-sm text-muted-foreground">Credits the customer now. The amount is added to the Cash &amp; Bank Ledger only when you post it.</p>
+          <form onSubmit={submit} noValidate className="space-y-5 p-1">
+            <section className={styles.formSection} aria-labelledby="mr-sec-info">
+              <h3 id="mr-sec-info" className={styles.formSectionTitle}>Receipt information</h3>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field required label="Date" htmlFor="mr-date" error={errors.date}>
+                  <DatePicker id="mr-date" value={form.date} max={todayISO()} onChange={(date) => setForm({ ...form, date })} />
                 </Field>
-                <Field label="Cheque number" htmlFor="mr-cheque" error={errors.chequeNo}>
-                  <Input id="mr-cheque" value={form.chequeNo} onChange={(e) => setForm({ ...form, chequeNo: e.target.value })} />
+                <Field required label="Customer" htmlFor="mr-customer" error={errors.customerId} hint={editing ? 'The customer of a receipt cannot change' : undefined}>
+                  <Select value={form.customerId} onValueChange={(customerId) => setForm({ ...form, customerId })} disabled={Boolean(editing)}>
+                    <SelectTrigger id="mr-customer" className="h-10 text-base"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="">Choose a customer</SelectItem>
+                      {data.customers.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}{c.company ? ` - ${c.company}` : ''}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
                 </Field>
-                <Field label="Cheque date" htmlFor="mr-cheque-date" error={errors.chequeDate}>
-                  <DatePicker id="mr-cheque-date" value={form.chequeDate} onChange={(chequeDate) => setForm({ ...form, chequeDate })} />
-                </Field>
-              </>
-            )}
-            <div className={form.method === 'cheque' ? '' : 'sm:col-span-2 xl:col-span-4'}>
+              </div>
+            </section>
+
+            <section className={cn(styles.formSection, 'space-y-3')} aria-labelledby="mr-sec-pay">
+              <h3 id="mr-sec-pay" className={cn(styles.formSectionTitle, 'mb-0')}>Amount &amp; payment method</h3>
+              <div className={cn(styles.lineCard, 'space-y-4')}>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field required label="Amount (৳)" htmlFor="mr-amount" error={errors.amount}>
+                    <Input id="mr-amount" type="number" inputMode="decimal" min={0} step="any" placeholder="0" className="h-10 text-base font-mono" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
+                  </Field>
+                  <Field required label="Payment method" htmlFor="mr-method">
+                    <Select value={form.method} onValueChange={(method) => setForm({ ...form, method: method as MoneyReceiptMethod })}>
+                      <SelectTrigger id="mr-method" className="h-10 text-base"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="cash">Cash</SelectItem>
+                        <SelectItem value="cheque">Cheque</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                </div>
+                {form.method === 'cheque' && (
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <Field required label="Bank name" htmlFor="mr-bank" error={errors.bankName}>
+                      <Input id="mr-bank" className="h-10 text-base" value={form.bankName} onChange={(e) => setForm({ ...form, bankName: e.target.value })} placeholder="Eastern Bank" />
+                    </Field>
+                    <Field required label="Cheque number" htmlFor="mr-cheque" error={errors.chequeNo}>
+                      <Input id="mr-cheque" className="h-10 text-base font-mono" value={form.chequeNo} onChange={(e) => setForm({ ...form, chequeNo: e.target.value })} />
+                    </Field>
+                    <Field required label="Cheque date" htmlFor="mr-cheque-date" error={errors.chequeDate}>
+                      <DatePicker id="mr-cheque-date" value={form.chequeDate} onChange={(chequeDate) => setForm({ ...form, chequeDate })} />
+                    </Field>
+                  </div>
+                )}
+              </div>
+            </section>
+
+            <section className={cn(styles.formSection, 'space-y-4')} aria-labelledby="mr-sec-total">
+              <h3 id="mr-sec-total" className={cn(styles.formSectionTitle, 'mb-0')}>Total &amp; details</h3>
+              <div className="flex items-center justify-between rounded-lg border border-primary-700/40 bg-primary-700/5 px-4 py-3">
+                <span>
+                  <span className="block text-sm font-medium">Amount received</span>
+                  <span className="block text-2xs text-muted-foreground">{form.method === 'cheque' ? 'By cheque — subject to clearance' : 'In cash'}</span>
+                </span>
+                <span className="font-mono text-2xl font-bold text-primary-700">{formatCurrency(Number(form.amount) || 0)}</span>
+              </div>
               <Field label="Details (optional)" htmlFor="mr-details">
-                <Input id="mr-details" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Advance for next load" />
+                <Input id="mr-details" className="h-10 text-base" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Advance for next load" />
               </Field>
-            </div>
-            <div className="flex sm:col-span-2 xl:col-span-4">
-              <Button type="submit" className="ml-auto" loading={busy}>
-                <Save />
-                {editing ? 'Save receipt' : 'Record receipt'}
-              </Button>
-            </div>
+            </section>
+
+            {/* Enter in a field still submits; the visible button lives in the footer. */}
+            <button type="submit" hidden />
           </form>
-        </Section>
+        </Dialog>
       )}
+      <ConfirmDialog
+        open={confirmDiscard}
+        onOpenChange={setConfirmDiscard}
+        title={editing ? 'Discard these changes?' : 'Discard this receipt?'}
+        description="What you have typed so far will be lost. Nothing has been saved yet."
+        confirmLabel="Discard"
+        cancelLabel="Keep editing"
+        onConfirm={() => { setConfirmDiscard(false); resetForm() }}
+      />
 
       <Section
         title="Money receipt register"
         description={`${filtered.length} of ${data.moneyReceipts.length} receipts${filtersActive ? ' · filtered' : ''}`}
         noPadding
-        actions={<ExportMenu variant="default" disabled={filtered.length === 0} onPdf={() => print(registerPdf())} onCsv={() => downloadTextFile(`bhuiyan-traders-money-receipts-${todayISO()}.csv`, printPayloadToCsv(registerPdf()), 'text/csv;charset=utf-8;')} />}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            {canCreate && (
+              <Button size="sm" variant="outline" className="border border-primary-700 text-primary-700" onClick={startNew}>
+                <Plus />
+                New Receipt
+              </Button>
+            )}
+            <ExportMenu variant="default" disabled={filtered.length === 0} onPdf={() => print(registerPdf())} onCsv={() => downloadTextFile(`bhuiyan-traders-money-receipts-${todayISO()}.csv`, printPayloadToCsv(registerPdf()), 'text/csv;charset=utf-8;')} />
+          </div>
+        }
       >
         <div className="grid gap-2 border-b border-border bg-secondary/30 p-3 sm:grid-cols-2 xl:grid-cols-[minmax(14rem,1.3fr)_minmax(14rem,1.2fr)_1fr_8rem_9rem_auto] [&>*]:min-w-0">
           <div className="relative">
@@ -329,7 +409,7 @@ export default function TradersMoneyReceiptsPage() {
         </div>
 
         {filtered.length === 0 ? (
-          <EmptyState icon={ReceiptText} size="sm" title={data.moneyReceipts.length ? 'No receipts match these filters' : 'No money receipts yet'} description={data.moneyReceipts.length ? 'Widen the date range or clear the search.' : 'Record the first receipt above.'} />
+          <EmptyState icon={ReceiptText} size="sm" title={data.moneyReceipts.length ? 'No receipts match these filters' : 'No money receipts yet'} description={data.moneyReceipts.length ? 'Widen the date range or clear the search.' : 'Use New Receipt to record the first one.'} />
         ) : (
           <Table>
             <TableHeader>

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Coins, Pencil, Scale, Search, Ship, Trash2 } from 'lucide-react'
+import { Coins, Pencil, Plus, Scale, Search, Ship, Trash2 } from 'lucide-react'
 import { Section } from '@/components/PageHeader'
 import { StatCard, StatGrid } from '@/components/StatCard'
 import { EmptyState } from '@/components/EmptyState'
@@ -36,6 +36,7 @@ export default function TradersImportPage() {
   const [to, setTo] = useState('')
   const [search, setSearch] = useState('')
   const [editing, setEditing] = useState<TraderImport | null>(null)
+  const [creating, setCreating] = useState(false)
   const [cancelling, setCancelling] = useState<TraderImport | null>(null)
 
   const filtered = useMemo(() => {
@@ -72,27 +73,35 @@ export default function TradersImportPage() {
 
       {(canCreate || (editing && canEdit)) && (
         <ImportForm
+          open={creating || editing !== null}
           editing={editing}
           accounts={data.accounts}
           feetPerTon={data.settings.feetPerTon}
           defaultUnit={data.settings.defaultUnit}
-          onCancelEdit={() => setEditing(null)}
+          onCancelEdit={() => { setEditing(null); setCreating(false) }}
           onSubmit={async (input) => {
             const ok = editing
               ? await save(() => tradersService.updateImport(editing.id, input), 'Import corrected')
               : await save(() => tradersService.createImport(input), 'Import recorded')
-            if (ok) setEditing(null)
+            if (ok) { setEditing(null); setCreating(false) }
             return ok
           }}
         />
       )}
 
-      <Section title="Import history" actions={<ExportMenu
+      <Section title="Import history" actions={<div className="flex flex-wrap items-center gap-2">
+        {canCreate && (
+          <Button size="sm" variant="outline" className="border border-primary-700 text-primary-700" onClick={() => { setEditing(null); setCreating(true) }}>
+            <Plus />
+            New Import
+          </Button>
+        )}
+        <ExportMenu
           variant="default"
           disabled={filtered.length === 0}
           onPdf={() => print(report())}
           onCsv={() => downloadTextFile(`bhuiyan-traders-imports-${todayISO()}.csv`, printPayloadToCsv(report()), 'text/csv;charset=utf-8;')}
-        />} description={`${filtered.length} of ${data.imports.length} imports`} noPadding>
+        /></div>} description={`${filtered.length} of ${data.imports.length} imports`} noPadding>
         <div className="flex flex-col gap-2 border-b border-border bg-secondary/30 p-3 sm:flex-row">
           <div className="relative sm:w-64">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
@@ -109,7 +118,7 @@ export default function TradersImportPage() {
         </div>
 
         {filtered.length === 0 ? (
-          <EmptyState icon={Ship} size="sm" title={data.imports.length ? 'No imports match these filters' : 'No imports yet'} description={data.imports.length ? 'Widen the date range or clear the search.' : 'Record the first boat load above.'} />
+          <EmptyState icon={Ship} size="sm" title={data.imports.length ? 'No imports match these filters' : 'No imports yet'} description={data.imports.length ? 'Widen the date range or clear the search.' : 'Use New Import to record the first boat load.'} />
         ) : (
           <Table>
             <TableHeader>
@@ -147,7 +156,7 @@ export default function TradersImportPage() {
                   <TableCell numeric>
                     <div className="flex justify-end gap-1">
                       {canEdit && (
-                        <Button size="icon-sm" variant="ghost" aria-label={`Edit import ${i.boatName}`} onClick={() => { setEditing(i); window.scrollTo({ top: 0, behavior: 'smooth' }) }}>
+                        <Button size="icon-sm" variant="ghost" aria-label={`Edit import ${i.boatName}`} onClick={() => { setCreating(false); setEditing(i) }}>
                           <Pencil />
                         </Button>
                       )}

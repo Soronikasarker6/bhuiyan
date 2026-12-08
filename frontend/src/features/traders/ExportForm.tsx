@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Plus, Receipt, Save, Trash2, X } from 'lucide-react'
-import { Section } from '@/components/PageHeader'
+import { Plus, Save, Trash2 } from 'lucide-react'
+import { Dialog } from '@ui5/webcomponents-react/Dialog'
+import { Bar } from '@ui5/webcomponents-react/Bar'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Field } from '@/components/Field'
 import { Button } from '@/components/ui/button'
 import { Input, Textarea } from '@/components/ui/input'
@@ -12,6 +14,7 @@ import type { ExportInput } from '@/services/api/tradersService'
 import { formatCurrency, todayISO } from '@/utils/format'
 import { fromRecord, initialTonFeet, toPayload, UNIT_LABEL, type TonFeetState } from '@/utils/tonFeet'
 import { TonFeetFields } from './TonFeetFields'
+import { cn } from '@/utils/cn'
 import styles from './traders.module.css'
 
 const NO_ACCOUNT = '__none__'
@@ -40,6 +43,7 @@ function defaultRate(product: Product | undefined, unit: TraderUnit): string {
  * due; "Paid now" is recorded as their payment into a Traders account.
  */
 export function ExportForm({
+  open,
   editing,
   invoiceNo,
   customers,
@@ -50,6 +54,8 @@ export function ExportForm({
   onSubmit,
   onCancelEdit,
 }: {
+  /** Shown as a modal; `onCancelEdit` closes it (new or correction alike). */
+  open: boolean
   editing: TraderExport | null
   invoiceNo: string
   customers: Customer[]
@@ -123,8 +129,8 @@ export function ExportForm({
     return Object.keys(next).length === 0
   }
 
-  const submit = async (event: React.FormEvent) => {
-    event.preventDefault()
+  const submit = async (event?: { preventDefault: () => void }) => {
+    event?.preventDefault()
     if (!validate()) return
     setBusy(true)
     const ok = await onSubmit({
@@ -140,52 +146,91 @@ export function ExportForm({
     if (ok && !editing) reset()
   }
 
+  const [confirmDiscard, setConfirmDiscard] = useState(false)
+  // A new invoice with anything typed, or a correction with a reason typed, is worth a prompt before it is thrown away.
+  const dirty = editing
+    ? reason.trim() !== ''
+    : Boolean(customerId || paid || notes.trim() || lines.length > 1 || lines.some((l) => l.productId || l.qty.quantity || l.rate))
+
+  const requestClose = () => {
+    if (busy) return
+    if (dirty) setConfirmDiscard(true)
+    else onCancelEdit()
+  }
+  const discard = () => {
+    if (!editing) reset()
+    setConfirmDiscard(false)
+    onCancelEdit()
+  }
+
   return (
-    <Section
-      title={editing ? `Correct invoice ${editing.invoiceNo}` : `New export — ${invoiceNo}`}
-      description="Each line is priced in its own unit, TON or Feet. The invoice adds to the customer's due."
-      icon={Receipt}
-      actions={
-        editing ? (
-          <Button type="button" variant="ghost" size="sm" onClick={onCancelEdit}>
-            <X />
-            Cancel edit
-          </Button>
-        ) : undefined
+    <>
+    <Dialog
+      open={open}
+      headerText={editing ? `Correct invoice ${editing.invoiceNo}` : `New export — ${invoiceNo}`}
+      onBeforeClose={(e) => {
+        // Escape goes through the same guard as Cancel; a programmatic close (open → false) is let through.
+        if (!e.detail.escPressed) return
+        e.preventDefault()
+        requestClose()
+      }}
+      className="w-[calc(100vw-2rem)] max-w-4xl"
+      footer={
+        <Bar
+          design="Footer"
+          endContent={
+            <>
+              <Button variant="ghost" onClick={requestClose} disabled={busy}>
+                Cancel
+              </Button>
+              <Button loading={busy} onClick={submit}>
+                <Save />
+                {editing ? 'Save correction' : `Record export — ${formatCurrency(total)}`}
+              </Button>
+            </>
+          }
+        />
       }
     >
-      <form onSubmit={submit} noValidate className="space-y-4">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Date" htmlFor="exp-date">
-            <DatePicker id="exp-date" value={date} max={todayISO()} onChange={setDate} />
-          </Field>
-          <Field label="Customer" htmlFor="exp-customer" error={errors.customer}>
-            <Select value={customerId} onValueChange={setCustomerId}>
-              <SelectTrigger id="exp-customer">
-                <SelectValue placeholder="Choose a customer" />
-              </SelectTrigger>
-              <SelectContent>
-                {/* Empty first option: the field starts blank instead of showing the first customer. */}
-                <SelectItem value="">Choose a customer</SelectItem>
-                {customers.filter((c) => c.active !== false || c.id === customerId).map((c) => (
-                  <SelectItem key={c.id} value={c.id}>
-                    {c.name}
-                    {c.company ? ` - ${c.company}` : ''}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {customers.length === 0 && (
-              <p className="mt-1 text-2xs text-muted-foreground">
-                No customers yet — add them on the <Link to="/bhuiyantraders/customers" className="text-primary underline">Customers</Link> page.
-              </p>
-            )}
-          </Field>
-        </div>
+      <p className="mb-5 px-1 text-sm text-muted-foreground">Each line is priced in its own unit, TON or Feet. The invoice adds to the customer's due.</p>
+      <form onSubmit={submit} noValidate className="space-y-5 p-1">
+        <section className={styles.formSection} aria-labelledby="exp-sec-sale">
+          <h3 id="exp-sec-sale" className={styles.formSectionTitle}>Sale information</h3>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <Field required label="Date" htmlFor="exp-date">
+              <DatePicker id="exp-date" value={date} max={todayISO()} onChange={setDate} />
+            </Field>
+            <Field required label="Customer" htmlFor="exp-customer" error={errors.customer}>
+              <Select value={customerId} onValueChange={setCustomerId}>
+                <SelectTrigger id="exp-customer" className="h-10 text-base">
+                  <SelectValue placeholder="Choose a customer" />
+                </SelectTrigger>
+                <SelectContent>
+                  {/* Empty first option: the field starts blank instead of showing the first customer. */}
+                  <SelectItem value="">Choose a customer</SelectItem>
+                  {customers.filter((c) => c.active !== false || c.id === customerId).map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.name}
+                      {c.company ? ` - ${c.company}` : ''}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {customers.length === 0 && (
+                <p className="mt-1 text-2xs text-muted-foreground">
+                  No customers yet — add them on the <Link to="/bhuiyantraders/customers" className="text-primary underline">Customers</Link> page.
+                </p>
+              )}
+            </Field>
+            <Field label="Invoice no." htmlFor="exp-invoice" hint={editing ? undefined : 'Assigned when saved'}>
+              <Input id="exp-invoice" value={editing ? editing.invoiceNo : invoiceNo} readOnly tabIndex={-1} className="h-10 text-base bg-secondary/40 font-mono text-muted-foreground" />
+            </Field>
+          </div>
+        </section>
 
-        <div className="space-y-2">
+        <section className={cn(styles.formSection, 'space-y-3')} aria-labelledby="exp-sec-items">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">Items</p>
+            <h3 id="exp-sec-items" className={cn(styles.formSectionTitle, 'mb-0')}>Items — quantity &amp; pricing</h3>
             <Button type="button" variant="secondary" size="sm" className="border border-primary-700" onClick={() => setLines((all) => [...all, newLine(defaultUnit)])}>
               <Plus />
               Add item
@@ -193,10 +238,12 @@ export function ExportForm({
           </div>
           {lines.map((line, i) => {
             const product = products.find((p) => p.id === line.productId)
+            const unit = UNIT_LABEL[line.qty.unit]
             return (
-              <div key={line.key} className={styles.lineCard}>
-                <div className="grid gap-3 sm:grid-cols-[1fr_10rem_auto]">
-                  <Field label="Product" htmlFor={`exp-product-${line.key}`} error={errors[`product-${i}`]}>
+              <div key={line.key} className={cn(styles.lineCard, 'space-y-4')}>
+                <div className="flex items-end gap-2">
+                  <div className="min-w-0 flex-1">
+                  <Field required label={lines.length > 1 ? `Product · item ${i + 1}` : 'Product'} htmlFor={`exp-product-${line.key}`} error={errors[`product-${i}`]}>
                     <Select
                       value={line.productId}
                       onValueChange={(productId) =>
@@ -207,7 +254,7 @@ export function ExportForm({
                         }))
                       }
                     >
-                      <SelectTrigger id={`exp-product-${line.key}`}>
+                      <SelectTrigger id={`exp-product-${line.key}`} className="h-10 text-base">
                         <SelectValue placeholder="Choose a product" />
                       </SelectTrigger>
                       <SelectContent>
@@ -221,90 +268,103 @@ export function ExportForm({
                       </SelectContent>
                     </Select>
                   </Field>
-                  <Field label={`Price per ${UNIT_LABEL[line.qty.unit]}`} htmlFor={`exp-rate-${line.key}`} error={errors[`rate-${i}`]}>
-                    <Input
-                      id={`exp-rate-${line.key}`}
-                      type="number"
-                      inputMode="decimal"
-                      min={0}
-                      step="any"
-                      placeholder="0"
-                      value={line.rate}
-                      onChange={(e) => updateLine(line.key, (l) => ({ ...l, rate: e.target.value, rateTouched: true }))}
-                    />
-                  </Field>
-                  <div className="flex items-end justify-between gap-2 sm:flex-col sm:items-end">
-                    <p className="font-mono text-[0.8125rem] font-semibold" aria-label="Line total">
-                      {formatCurrency(lineTotal(line))}
-                    </p>
-                    {lines.length > 1 && (
-                      <Button type="button" size="icon-sm" variant="ghost" className="text-destructive hover:bg-destructive/10 hover:text-destructive" aria-label="Remove this item" onClick={() => setLines((all) => all.filter((l) => l.key !== line.key))}>
-                        <Trash2 />
-                      </Button>
-                    )}
                   </div>
+                  {lines.length > 1 && (
+                    <Button type="button" size="icon" variant="ghost" className="mb-0.5 text-destructive hover:bg-destructive/10 hover:text-destructive" aria-label="Remove this item" onClick={() => setLines((all) => all.filter((l) => l.key !== line.key))}>
+                      <Trash2 />
+                    </Button>
+                  )}
                 </div>
-                <div className="mt-3">
-                  <TonFeetFields
-                    idPrefix={`exp-${line.key}`}
-                    value={line.qty}
-                    feetPerTon={feetPerTon}
-                    error={errors[`qty-${i}`]}
-                    onChange={(qty) =>
-                      updateLine(line.key, (l) => ({
-                        ...l,
-                        qty,
-                        // Switching the billed unit swaps to that unit's default rate, unless the user set one.
-                        rate: qty.unit !== l.qty.unit && !l.rateTouched ? defaultRate(product, qty.unit) : l.rate,
-                      }))
-                    }
-                  />
-                </div>
+                <TonFeetFields
+                  idPrefix={`exp-${line.key}`}
+                  value={line.qty}
+                  feetPerTon={feetPerTon}
+                  error={errors[`qty-${i}`]}
+                  onChange={(qty) =>
+                    updateLine(line.key, (l) => ({
+                      ...l,
+                      qty,
+                      // Switching the billed unit swaps to that unit's default rate, unless the user set one.
+                      rate: qty.unit !== l.qty.unit && !l.rateTouched ? defaultRate(product, qty.unit) : l.rate,
+                    }))
+                  }
+                  priceField={
+                    <Field required label={`Price per ${unit}`} htmlFor={`exp-rate-${line.key}`} error={errors[`rate-${i}`]}>
+                      <Input
+                        id={`exp-rate-${line.key}`}
+                        type="number"
+                        inputMode="decimal"
+                        min={0}
+                        step="any"
+                        placeholder="0"
+                        className="h-10 text-base font-mono"
+                        value={line.rate}
+                        onChange={(e) => updateLine(line.key, (l) => ({ ...l, rate: e.target.value, rateTouched: true }))}
+                      />
+                    </Field>
+                  }
+                  trailing={
+                    <div className="rounded-lg border border-border bg-background px-4 py-2 text-right sm:min-w-[12rem]">
+                      <p className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">Line total</p>
+                      <p className="font-mono text-lg font-bold" aria-label="Line total">{formatCurrency(lineTotal(line))}</p>
+                    </div>
+                  }
+                />
               </div>
             )
           })}
-        </div>
+        </section>
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Paid now (optional)" htmlFor="exp-paid" error={errors.paid} hint={paidNumber > 0 && paidNumber < total ? `Added to due: ${formatCurrency(total - paidNumber)}` : 'Leave blank if fully on credit'}>
-            <Input id="exp-paid" type="number" inputMode="decimal" min={0} step="any" placeholder="0" value={paid} onChange={(e) => setPaid(e.target.value)} />
+        <section className={cn(styles.formSection, 'space-y-4')} aria-labelledby="exp-sec-total">
+          <h3 id="exp-sec-total" className={cn(styles.formSectionTitle, 'mb-0')}>Payment &amp; total</h3>
+          <div className="flex items-center justify-between rounded-lg border border-primary-700/40 bg-primary-700/5 px-4 py-3">
+            <span className="text-sm font-medium">Invoice total</span>
+            <span className="font-mono text-2xl font-bold text-primary-700">{formatCurrency(total)}</span>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Paid now (optional)" htmlFor="exp-paid" error={errors.paid} hint={paidNumber > 0 && paidNumber < total ? `Added to due: ${formatCurrency(total - paidNumber)}` : 'Leave blank if fully on credit'}>
+              <Input id="exp-paid" type="number" inputMode="decimal" min={0} step="any" placeholder="0" className="h-10 text-base font-mono" value={paid} onChange={(e) => setPaid(e.target.value)} />
+            </Field>
+            <Field label="Received into account" htmlFor="exp-account" error={errors.account}>
+              <Select value={accountId} onValueChange={setAccountId}>
+                <SelectTrigger id="exp-account" className="h-10 text-base">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NO_ACCOUNT}>Not paid now</SelectItem>
+                  {accounts.map((a) => (
+                    <SelectItem key={a.id} value={a.id}>
+                      {a.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+          </div>
+
+          <Field label="Notes (optional)" htmlFor="exp-notes">
+            <Textarea id="exp-notes" rows={3} className="text-base" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Truck, delivery point, anything worth noting on the invoice" />
           </Field>
-          <Field label="Received into account" htmlFor="exp-account" error={errors.account}>
-            <Select value={accountId} onValueChange={setAccountId}>
-              <SelectTrigger id="exp-account">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={NO_ACCOUNT}>Not paid now</SelectItem>
-                {accounts.map((a) => (
-                  <SelectItem key={a.id} value={a.id}>
-                    {a.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-        </div>
+          {editing && (
+            <Field label="Reason for the correction (optional)" htmlFor="exp-reason" hint="Kept in the audit history.">
+              <Input id="exp-reason" className="h-10 text-base" value={reason} onChange={(e) => setReason(e.target.value)} />
+            </Field>
+          )}
+        </section>
 
-        <Field label="Notes (optional)" htmlFor="exp-notes">
-          <Textarea id="exp-notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Truck, delivery point, anything worth noting on the invoice" />
-        </Field>
-        {editing && (
-          <Field label="Reason for the correction (optional)" htmlFor="exp-reason" hint="Kept in the audit history.">
-            <Input id="exp-reason" value={reason} onChange={(e) => setReason(e.target.value)} />
-          </Field>
-        )}
-
-        <div className="flex items-center justify-between rounded-lg border border-border bg-secondary/40 px-3 py-2 text-[0.8125rem]">
-          <span className="text-muted-foreground">Invoice total</span>
-          <span className="font-mono text-base font-bold">{formatCurrency(total)}</span>
-        </div>
-
-        <Button type="submit" className="w-full" loading={busy}>
-          <Save />
-          {editing ? 'Save correction' : `Record export — ${formatCurrency(total)}`}
-        </Button>
+        {/* Enter in a field still submits; the visible button lives in the footer. */}
+        <button type="submit" hidden />
       </form>
-    </Section>
+    </Dialog>
+    <ConfirmDialog
+      open={confirmDiscard}
+      onOpenChange={setConfirmDiscard}
+      title={editing ? 'Discard this correction?' : 'Discard this invoice?'}
+      description="What you have typed so far will be lost. Nothing has been saved yet."
+      confirmLabel="Discard"
+      cancelLabel="Keep editing"
+      onConfirm={discard}
+    />
+    </>
   )
 }

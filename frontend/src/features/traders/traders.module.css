@@ -52,9 +52,38 @@
   background: hsl(var(--primary) / 0.08);
 }
 
+.unitToggleLarge {
+  height: 2.5rem;
+}
+
+.unitToggleLarge .unitOption {
+  font-size: 0.875rem;
+  padding-inline: 1rem;
+}
+
+/* A titled block inside the export form — Sale information, Items, Payment & total. */
+.formSection {
+  border-top: 1px solid hsl(var(--border));
+  padding-top: 1rem;
+}
+
+.formSection:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.formSectionTitle {
+  margin-bottom: 0.75rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: hsl(var(--muted-foreground));
+}
+
 .lineCard {
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius);
   background: hsl(var(--secondary) / 0.35);
-  padding: 0.75rem;
+  padding: 1rem;
 }

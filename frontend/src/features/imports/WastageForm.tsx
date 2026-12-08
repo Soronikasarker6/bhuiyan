@@ -167,11 +167,11 @@ export function WastageForm({
       <form onSubmit={submit} noValidate className="p-1">
         <p className="mb-4 text-xs text-muted-foreground">Raw material lost before it became a bag — deducted from stock, reported separately.</p>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Date" error={errors.date?.message} htmlFor="wst-date">
+          <Field required label="Date" error={errors.date?.message} htmlFor="wst-date">
             <DatePicker id="wst-date" max={todayISO()} value={watch('date')} onChange={(v) => setValue('date', v)} />
           </Field>
 
-          <Field label="Limestone / Product" error={errors.productId?.message} htmlFor="wst-product">
+          <Field required label="Limestone / Product" error={errors.productId?.message} htmlFor="wst-product">
             <Select value={productId} onValueChange={(value) => setValue('productId', value)}>
               <SelectTrigger id="wst-product" className="field-highlight">
                 <SelectValue placeholder="Choose a product" />
@@ -188,7 +188,7 @@ export function WastageForm({
         </div>
 
         <div className="mt-4">
-          <Field label="Quantity wasted (kg)" error={errors.quantityKg?.message} htmlFor="wst-qty">
+          <Field required label="Quantity wasted (kg)" error={errors.quantityKg?.message} htmlFor="wst-qty">
             <Input id="wst-qty" type="number" min={0} step="0.001" inputMode="decimal" {...register('quantityKg')} />
           </Field>
         </div>

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Save, Ship, X } from 'lucide-react'
-import { Section } from '@/components/PageHeader'
+import { Save } from 'lucide-react'
+import { Dialog } from '@ui5/webcomponents-react/Dialog'
+import { Bar } from '@ui5/webcomponents-react/Bar'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Field } from '@/components/Field'
 import { Button } from '@/components/ui/button'
 import { Input, Textarea } from '@/components/ui/input'
@@ -10,7 +12,9 @@ import type { Account, TraderImport, TraderUnit } from '@/types'
 import type { ImportInput } from '@/services/api/tradersService'
 import { formatCurrency, todayISO } from '@/utils/format'
 import { fromRecord, initialTonFeet, toPayload, UNIT_LABEL, type TonFeetState } from '@/utils/tonFeet'
+import { cn } from '@/utils/cn'
 import { TonFeetFields } from './TonFeetFields'
+import styles from './traders.module.css'
 
 const NO_ACCOUNT = '__none__'
 
@@ -22,6 +26,7 @@ const NO_ACCOUNT = '__none__'
  * chosen Traders account; any remainder is shown as unpaid.
  */
 export function ImportForm({
+  open,
   editing,
   accounts,
   feetPerTon,
@@ -29,6 +34,8 @@ export function ImportForm({
   onSubmit,
   onCancelEdit,
 }: {
+  /** Shown as a modal; `onCancelEdit` closes it (new or correction alike). */
+  open: boolean
   editing: TraderImport | null
   accounts: Account[]
   feetPerTon: number
@@ -97,8 +104,8 @@ export function ImportForm({
     return Object.keys(next).length === 0
   }
 
-  const submit = async (event: React.FormEvent) => {
-    event.preventDefault()
+  const submit = async (event?: { preventDefault: () => void }) => {
+    event?.preventDefault()
     if (!validate()) return
     setBusy(true)
     const ok = await onSubmit({
@@ -116,81 +123,161 @@ export function ImportForm({
     if (ok && !editing) reset()
   }
 
+  const [confirmDiscard, setConfirmDiscard] = useState(false)
+  // A new import with anything typed, or a correction with a reason typed, is worth a prompt before it is thrown away.
+  const dirty = editing
+    ? reason.trim() !== ''
+    : Boolean(boat.trim() || qty.quantity || priceTon || priceFeet || paid || notes.trim())
+
+  const requestClose = () => {
+    if (busy) return
+    if (dirty) setConfirmDiscard(true)
+    else onCancelEdit()
+  }
+  const discard = () => {
+    if (!editing) reset()
+    setConfirmDiscard(false)
+    onCancelEdit()
+  }
+
+  const L = 'h-10 text-base'
+  const usedUnit = qty.unit
+  const otherUnitKey = usedUnit === 'ton' ? 'feet' : 'ton'
+  const priceInput = (unit: 'ton' | 'feet', large: boolean) => (
+    <Input
+      id={`imp-price-${unit}`}
+      type="number"
+      inputMode="decimal"
+      min={0}
+      step="any"
+      placeholder="0"
+      className={large ? `${L} font-mono` : 'font-mono'}
+      value={unit === 'ton' ? priceTon : priceFeet}
+      onChange={(e) => (unit === 'ton' ? setPriceTon : setPriceFeet)(e.target.value)}
+    />
+  )
+
   return (
-    <Section
-      title={editing ? `Correct import · ${editing.boatName}` : 'New import'}
-      description="One unit is billed per import — the total uses that unit's price only."
-      icon={Ship}
-      actions={
-        editing ? (
-          <Button type="button" variant="ghost" size="sm" onClick={onCancelEdit}>
-            <X />
-            Cancel edit
-          </Button>
-        ) : undefined
+    <>
+    <Dialog
+      open={open}
+      headerText={editing ? `Correct import · ${editing.boatName}` : 'New import'}
+      onBeforeClose={(e) => {
+        // Escape goes through the same guard as Cancel; a programmatic close (open → false) is let through.
+        if (!e.detail.escPressed) return
+        e.preventDefault()
+        requestClose()
+      }}
+      className="w-[calc(100vw-2rem)] max-w-4xl"
+      footer={
+        <Bar
+          design="Footer"
+          endContent={
+            <>
+              <Button variant="ghost" onClick={requestClose} disabled={busy}>
+                Cancel
+              </Button>
+              <Button loading={busy} onClick={submit}>
+                <Save />
+                {editing ? 'Save correction' : `Record import — ${formatCurrency(total)}`}
+              </Button>
+            </>
+          }
+        />
       }
     >
-      <form onSubmit={submit} noValidate className="space-y-4">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Date" htmlFor="imp-date">
-            <DatePicker id="imp-date" value={date} max={todayISO()} onChange={setDate} />
-          </Field>
-          <Field label="Boat name" htmlFor="imp-boat" error={errors.boat}>
-            <Input id="imp-boat" value={boat} placeholder="MV Sonar Tori" onChange={(e) => setBoat(e.target.value)} aria-invalid={Boolean(errors.boat)} />
-          </Field>
-        </div>
+      <p className="mb-5 px-1 text-sm text-muted-foreground">One unit is billed per import — the total uses that unit's price only.</p>
+      <form onSubmit={submit} noValidate className="space-y-5 p-1">
+        <section className={styles.formSection} aria-labelledby="imp-sec-info">
+          <h3 id="imp-sec-info" className={styles.formSectionTitle}>Import information</h3>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field required label="Date" htmlFor="imp-date">
+              <DatePicker id="imp-date" value={date} max={todayISO()} onChange={setDate} />
+            </Field>
+            <Field required label="Boat name" htmlFor="imp-boat" error={errors.boat}>
+              <Input id="imp-boat" className={L} value={boat} placeholder="MV Sonar Tori" onChange={(e) => setBoat(e.target.value)} aria-invalid={Boolean(errors.boat)} />
+            </Field>
+          </div>
+        </section>
 
-        <TonFeetFields idPrefix="imp" value={qty} onChange={setQty} feetPerTon={feetPerTon} error={errors.qty} />
+        <section className={cn(styles.formSection, 'space-y-3')} aria-labelledby="imp-sec-qty">
+          <h3 id="imp-sec-qty" className={cn(styles.formSectionTitle, 'mb-0')}>Quantity &amp; pricing</h3>
+          <div className={styles.lineCard}>
+            <TonFeetFields
+              idPrefix="imp"
+              value={qty}
+              onChange={setQty}
+              feetPerTon={feetPerTon}
+              error={errors.qty}
+              priceField={
+                <Field required label={`Price per ${UNIT_LABEL[usedUnit]}`} htmlFor={`imp-price-${usedUnit}`} error={errors.price}>
+                  {priceInput(usedUnit, true)}
+                </Field>
+              }
+              trailing={
+                <div className="sm:w-56">
+                  <Field label={`Price per ${UNIT_LABEL[otherUnitKey]} (optional)`} htmlFor={`imp-price-${otherUnitKey}`} hint="Noted only — not used in the total">
+                    {priceInput(otherUnitKey, false)}
+                  </Field>
+                </div>
+              }
+            />
+          </div>
+        </section>
 
-        <div className="grid gap-3 sm:grid-cols-3">
-          <Field label={`Price per TON${qty.unit === 'ton' ? ' (used)' : ''}`} htmlFor="imp-price-ton" error={qty.unit === 'ton' ? errors.price : undefined}>
-            <Input id="imp-price-ton" type="number" inputMode="decimal" min={0} step="any" placeholder="0" value={priceTon} onChange={(e) => setPriceTon(e.target.value)} />
-          </Field>
-          <Field label={`Price per Feet${qty.unit === 'feet' ? ' (used)' : ''}`} htmlFor="imp-price-feet" error={qty.unit === 'feet' ? errors.price : undefined}>
-            <Input id="imp-price-feet" type="number" inputMode="decimal" min={0} step="any" placeholder="0" value={priceFeet} onChange={(e) => setPriceFeet(e.target.value)} />
-          </Field>
-          <Field label="Total" hint={`${UNIT_LABEL[qty.unit]} quantity × price per ${UNIT_LABEL[qty.unit]}`}>
-            <p className="flex h-[1.625rem] items-center rounded-md border border-border bg-secondary/50 px-2.5 font-mono text-[0.8125rem] font-semibold">
-              {formatCurrency(total)}
-            </p>
-          </Field>
-        </div>
+        <section className={cn(styles.formSection, 'space-y-4')} aria-labelledby="imp-sec-total">
+          <h3 id="imp-sec-total" className={cn(styles.formSectionTitle, 'mb-0')}>Payment &amp; total</h3>
+          <div className="flex items-center justify-between rounded-lg border border-primary-700/40 bg-primary-700/5 px-4 py-3">
+            <span>
+              <span className="block text-sm font-medium">Total</span>
+              <span className="block text-2xs text-muted-foreground">{UNIT_LABEL[usedUnit]} quantity × price per {UNIT_LABEL[usedUnit]}</span>
+            </span>
+            <span className="font-mono text-2xl font-bold text-primary-700">{formatCurrency(total)}</span>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Paid now (optional)" htmlFor="imp-paid" error={errors.paid} hint={paidNumber > 0 && paidNumber < total ? `Unpaid: ${formatCurrency(total - paidNumber)}` : undefined}>
+              <Input id="imp-paid" type="number" inputMode="decimal" min={0} step="any" placeholder="0" className={`${L} font-mono`} value={paid} onChange={(e) => setPaid(e.target.value)} />
+            </Field>
+            <Field label="Paid from account" htmlFor="imp-account" error={errors.account}>
+              <Select value={accountId} onValueChange={setAccountId}>
+                <SelectTrigger id="imp-account" className={L}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NO_ACCOUNT}>Not paid now</SelectItem>
+                  {accounts.map((a) => (
+                    <SelectItem key={a.id} value={a.id}>
+                      {a.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+          </div>
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Paid now (optional)" htmlFor="imp-paid" error={errors.paid} hint={paidNumber > 0 && paidNumber < total ? `Unpaid: ${formatCurrency(total - paidNumber)}` : undefined}>
-            <Input id="imp-paid" type="number" inputMode="decimal" min={0} step="any" placeholder="0" value={paid} onChange={(e) => setPaid(e.target.value)} />
+          <Field label="Notes (optional)" htmlFor="imp-notes">
+            <Textarea id="imp-notes" rows={3} className="text-base" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Supplier, landing ghat, anything worth noting" />
           </Field>
-          <Field label="Paid from account" htmlFor="imp-account" error={errors.account}>
-            <Select value={accountId} onValueChange={setAccountId}>
-              <SelectTrigger id="imp-account">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={NO_ACCOUNT}>Not paid now</SelectItem>
-                {accounts.map((a) => (
-                  <SelectItem key={a.id} value={a.id}>
-                    {a.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-        </div>
+          {editing && (
+            <Field label="Reason for the correction (optional)" htmlFor="imp-reason" hint="Kept in the audit history.">
+              <Input id="imp-reason" className={L} value={reason} onChange={(e) => setReason(e.target.value)} />
+            </Field>
+          )}
+        </section>
 
-        <Field label="Notes (optional)" htmlFor="imp-notes">
-          <Textarea id="imp-notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Supplier, landing ghat, anything worth noting" />
-        </Field>
-        {editing && (
-          <Field label="Reason for the correction (optional)" htmlFor="imp-reason" hint="Kept in the audit history.">
-            <Input id="imp-reason" value={reason} onChange={(e) => setReason(e.target.value)} />
-          </Field>
-        )}
-
-        <Button type="submit" className="w-full" loading={busy}>
-          <Save />
-          {editing ? 'Save correction' : `Record import — ${formatCurrency(total)}`}
-        </Button>
+        {/* Enter in a field still submits; the visible button lives in the footer. */}
+        <button type="submit" hidden />
       </form>
-    </Section>
+    </Dialog>
+    <ConfirmDialog
+      open={confirmDiscard}
+      onOpenChange={setConfirmDiscard}
+      title={editing ? 'Discard this correction?' : 'Discard this import?'}
+      description="What you have typed so far will be lost. Nothing has been saved yet."
+      confirmLabel="Discard"
+      cancelLabel="Keep editing"
+      onConfirm={discard}
+    />
+    </>
   )
 }

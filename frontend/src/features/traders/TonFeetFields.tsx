@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Info, RotateCcw } from 'lucide-react'
 import { Field } from '@/components/Field'
 import { Input } from '@/components/ui/input'
@@ -25,6 +26,8 @@ export function TonFeetFields({
   feetPerTon,
   error,
   compact = false,
+  priceField,
+  trailing,
 }: {
   idPrefix: string
   value: TonFeetState
@@ -32,13 +35,23 @@ export function TonFeetFields({
   feetPerTon: number
   error?: string
   compact?: boolean
+  /**
+   * Optional: the billed unit's price field. When given, the quantity and its
+   * price sit side by side (larger inputs), and the other-unit estimate moves
+   * to its own row beside `trailing` (e.g. the line total). Without it the
+   * layout is unchanged.
+   */
+  priceField?: ReactNode
+  trailing?: ReactNode
 }) {
   const other = otherUnit(value.unit)
+  const split = priceField !== undefined
+  const inputSize = split ? 'h-10 text-base font-mono' : undefined
 
-  return (
-    <div className={cn('grid gap-3', compact ? 'sm:grid-cols-[auto_1fr_1fr]' : 'sm:grid-cols-[auto_1fr_1fr]')}>
+  const toggle = (
+    <>
       <Field label="Billed in" htmlFor={`${idPrefix}-unit`}>
-        <div id={`${idPrefix}-unit`} role="radiogroup" aria-label="Billed unit" className={styles.unitToggle}>
+        <div id={`${idPrefix}-unit`} role="radiogroup" aria-label="Billed unit" className={cn(styles.unitToggle, split && styles.unitToggleLarge)}>
           {(['ton', 'feet'] as TraderUnit[]).map((unit) => (
             <button
               key={unit}
@@ -55,7 +68,11 @@ export function TonFeetFields({
         </div>
       </Field>
 
-      <Field label={`Quantity (${UNIT_LABEL[value.unit]})`} htmlFor={`${idPrefix}-qty`} error={error}>
+    </>
+  )
+  const quantity = (
+    <>
+      <Field required label={`Quantity (${UNIT_LABEL[value.unit]})`} htmlFor={`${idPrefix}-qty`} error={error}>
         <Input
           id={`${idPrefix}-qty`}
           type="number"
@@ -65,10 +82,15 @@ export function TonFeetFields({
           placeholder="0"
           value={value.quantity}
           aria-invalid={Boolean(error)}
+          className={inputSize}
           onChange={(e) => onChange(setQuantity(value, e.target.value, feetPerTon))}
         />
       </Field>
 
+    </>
+  )
+  const otherField = (
+    <>
       <Field
         label={`${UNIT_LABEL[other]} ${value.otherIsEstimate ? '(estimated)' : '(actual)'}`}
         htmlFor={`${idPrefix}-other`}
@@ -83,7 +105,7 @@ export function TonFeetFields({
             step="any"
             placeholder="—"
             value={value.other}
-            className={cn('pr-24', value.otherIsEstimate && styles.estimateInput)}
+            className={cn('pr-24', inputSize, value.otherIsEstimate && styles.estimateInput)}
             onChange={(e) => onChange(setOther(value, e.target.value, feetPerTon))}
           />
           <span className="absolute right-1.5 top-1/2 -translate-y-1/2">
@@ -106,6 +128,30 @@ export function TonFeetFields({
           </span>
         </div>
       </Field>
+    </>
+  )
+
+  if (split) {
+    return (
+      <div className="space-y-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[auto_1fr_1fr]">
+          <div className="sm:col-span-2 lg:col-span-1">{toggle}</div>
+          {quantity}
+          {priceField}
+        </div>
+        <div className="grid items-end gap-4 sm:grid-cols-[1fr_auto]">
+          {otherField}
+          {trailing}
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className={cn('grid gap-3', compact ? 'sm:grid-cols-[auto_1fr_1fr]' : 'sm:grid-cols-[auto_1fr_1fr]')}>
+      {toggle}
+      {quantity}
+      {otherField}
     </div>
   )
 }
