@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Boxes, Factory, Lock, Package, Receipt, Pencil, Scale, Trash2, Undo2 } from 'lucide-react'
+import { Boxes, Factory, Lock, Package, Receipt, Pencil, Plus, Scale, Trash2, Undo2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Section } from '@/components/PageHeader'
 import { StatCard, StatGrid } from '@/components/StatCard'
@@ -53,6 +53,7 @@ export default function ProductionPage() {
   // Raw material sold straight from the yard — subtracted from raw stock beside production and wastage, never as either.
   const rawSales = useMemo(() => rawMaterialSaleMovements(data.sales, data.saleItems), [data.sales, data.saleItems])
   const canCreate = usePermission(PERMISSIONS.PRODUCTION_CREATE)
+  const [newEntryOpen, setNewEntryOpen] = useState(false)
   const canEdit = usePermission(PERMISSIONS.PRODUCTION_EDIT)
   const canDelete = usePermission(PERMISSIONS.PRODUCTION_DELETE)
 
@@ -164,6 +165,7 @@ export default function ProductionPage() {
 
       const ok = await update('productionEntries', [entry, ...data.productionEntries])
       if (ok) toast.success('Production recorded', { description: `${formatNumber(values.bags)} bags` })
+      return ok
     },
     [data.productionEntries, update],
   )
@@ -293,21 +295,33 @@ export default function ProductionPage() {
       </div>
 
       {canCreate && (
-        <div className="mb-4">
           <ProductionEntryForm
+            open={newEntryOpen}
+            onOpenChange={setNewEntryOpen}
             products={products}
             meshSizes={meshSizes}
             availableTon={availableRawMaterialTon}
             cycleClosed={rawMaterialCycleClosed}
             onSubmit={addEntry}
           />
-        </div>
       )}
 
       <div className="mb-4">
-        <Section title="Production entries" description={`${rawEntries.length} entries for this product`} noPadding>
+        <Section
+          title="Production entries"
+          description={`${rawEntries.length} entries for this product`}
+          noPadding
+          actions={
+            canCreate && (
+              <Button size="sm" onClick={() => setNewEntryOpen(true)}>
+                <Plus />
+                New Production
+              </Button>
+            )
+          }
+        >
           {rawEntries.length === 0 ? (
-            <EmptyState icon={Boxes} size="sm" title="No entries yet" description="Record today's bagging above to see it here." />
+            <EmptyState icon={Boxes} size="sm" title="No entries yet" description="Use New Production to record today's bagging." />
           ) : (
             <Table>
               <TableHeader>

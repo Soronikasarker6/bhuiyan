@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Receipt, Scale, Users, Wallet } from 'lucide-react'
+import { Plus, Receipt, Scale, Users, Wallet } from 'lucide-react'
 import { toast } from 'sonner'
 import { Section } from '@/components/PageHeader'
 import { StatCard, StatGrid } from '@/components/StatCard'
@@ -13,7 +13,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { PageSkeleton } from '@/components/PageSkeleton'
 import { SaleForm, type SaleFormValues, type SaleSubmit } from '@/features/sales/SaleForm'
 import { RawMaterialSaleForm, type RawMaterialSaleValues } from '@/features/sales/RawMaterialSaleForm'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { SalesTable } from '@/features/sales/SalesTable'
 import { EditSaleDialog } from '@/features/sales/EditSaleDialog'
 import { usePrint, printPayloadToCsv, type PrintPayload } from '@/features/reports/PrintSheet'
@@ -147,7 +146,7 @@ export default function SalesPage() {
   }
 
   /** Which kind of sale the create form records. */
-  const [newSaleType, setNewSaleType] = useState<SaleType>('finished_product')
+  const [newSaleType, setNewSaleType] = useState<SaleType | null>(null)
 
   const thisYear = new Date().getFullYear()
   const thisMonth = new Date().getMonth()
@@ -228,10 +227,12 @@ export default function SalesPage() {
         toast.success(`${recordedInvoiceNo} recorded`, {
           description: `${formatTons(netTon)} Ton deducted from raw stock.`,
         })
+        return true
       } catch (error) {
         toast.error('Could not record the raw material sale', {
           description: error instanceof Error ? error.message : undefined,
         })
+        return false
       }
     },
     [persistSale],
@@ -254,7 +255,7 @@ export default function SalesPage() {
           toast.error('Could not record the sale', {
             description: 'Stock changed since this form was opened — refresh and try again.',
           })
-          return
+          return false
         }
       }
 
@@ -285,10 +286,12 @@ export default function SalesPage() {
         toast.success(`${recordedInvoiceNo} recorded`, {
           description: paidAtSale > 0 ? `Paid ${formatCurrency(paidAtSale)}` : undefined,
         })
+        return true
       } catch (error) {
         toast.error('Could not record the sale', {
           description: error instanceof Error ? error.message : undefined,
         })
+        return false
       }
     },
     [availableBags, persistSale],
@@ -706,34 +709,30 @@ export default function SalesPage() {
       </Section>
 
       {canCreate && (
-        <Tabs value={newSaleType} onValueChange={(v) => setNewSaleType(v as SaleType)} className="mb-4">
-          <TabsList className="mb-3">
-            <TabsTrigger value="finished_product">{SALE_TYPE_LABEL.finished_product} sale</TabsTrigger>
-            <TabsTrigger value="raw_material">{SALE_TYPE_LABEL.raw_material} sale</TabsTrigger>
-          </TabsList>
-          <TabsContent value="finished_product">
-            <SaleForm
-              customers={data.customers}
-              products={products}
-              meshSizes={meshSizes}
-              accounts={data.accounts}
-              nextInvoiceNo={invoiceNo}
-              availableBags={availableBags}
-              onSubmit={addSale}
-            />
-          </TabsContent>
-          <TabsContent value="raw_material">
-            <RawMaterialSaleForm
-              customers={data.customers}
-              products={products}
-              accounts={data.accounts}
-              nextInvoiceNo={invoiceNo}
-              availableRawTon={rawStockFor}
-              customerAdvance={customerAdvance}
-              onSubmit={addRawSale}
-            />
-          </TabsContent>
-        </Tabs>
+        <>
+          <SaleForm
+            open={newSaleType === 'finished_product'}
+            onOpenChange={(open) => setNewSaleType(open ? 'finished_product' : null)}
+            customers={data.customers}
+            products={products}
+            meshSizes={meshSizes}
+            accounts={data.accounts}
+            nextInvoiceNo={invoiceNo}
+            availableBags={availableBags}
+            onSubmit={addSale}
+          />
+          <RawMaterialSaleForm
+            open={newSaleType === 'raw_material'}
+            onOpenChange={(open) => setNewSaleType(open ? 'raw_material' : null)}
+            customers={data.customers}
+            products={products}
+            accounts={data.accounts}
+            nextInvoiceNo={invoiceNo}
+            availableRawTon={rawStockFor}
+            customerAdvance={customerAdvance}
+            onSubmit={addRawSale}
+          />
+        </>
       )}
 
       <SalesTable
@@ -745,6 +744,20 @@ export default function SalesPage() {
         lockReason={lockReason}
         onReverse={reverseSale}
         filtered={filtersActive}
+        headerActions={
+          canCreate && (
+            <>
+              <Button size="sm" onClick={() => setNewSaleType('finished_product')}>
+                <Plus />
+                Add Finished Product Sale
+              </Button>
+              <Button size="sm" variant="outline" className="border border-primary-700 text-primary-700" onClick={() => setNewSaleType('raw_material')}>
+                <Plus />
+                Add Raw Material Sale
+              </Button>
+            </>
+          )
+        }
       />
 
       <EditSaleDialog

@@ -36,6 +36,7 @@ export function SalesTable({
   onExportPdf,
   lockReason = () => undefined,
   onReverse,
+  headerActions,
   filtered = false,
 }: {
   sales: SaleSummary[]
@@ -53,6 +54,8 @@ export function SalesTable({
   onReverse?: (sale: SaleSummary, input: { reason: string; date: string }) => Promise<void>
   /** The page's filters are narrowing the list — an empty list then means "no match", not "no sales yet". */
   filtered?: boolean
+  /** Extra controls placed before the search field — the page's New Sale buttons. */
+  headerActions?: React.ReactNode
 }) {
   const canDelete = usePermission(PERMISSIONS.SALES_DELETE)
   const canViewRate = usePermission(PERMISSIONS.SALES_RATE_VIEW)
@@ -88,6 +91,8 @@ export function SalesTable({
       title="Sales register"
       description={`${sales.length} ${sales.length === 1 ? 'invoice' : 'invoices'}`}
       actions={
+        <div className="flex flex-wrap items-center gap-2">
+        {headerActions}
         <div className="relative">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -99,6 +104,7 @@ export function SalesTable({
             placeholder="Search invoice, customer, truck…"
             className="h-8 w-56 pl-8 text-xs"
           />
+        </div>
         </div>
       }
       noPadding

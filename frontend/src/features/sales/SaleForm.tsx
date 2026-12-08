@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { Plus, Receipt, Trash2 } from 'lucide-react'
 import type { Account, Customer, MeshSize, Product } from '@/types'
-import { Section } from '@/components/PageHeader'
+import { FormDialog } from '@/components/FormDialog'
 import { Field } from '@/components/Field'
 import { Button } from '@/components/ui/button'
 import { Input, Textarea } from '@/components/ui/input'
@@ -134,6 +134,8 @@ export function SaleForm({
   onSubmit,
   initialValues,
   onCancel,
+  open = false,
+  onOpenChange,
 }: {
   customers: Customer[]
   products: Product[]
@@ -142,10 +144,14 @@ export function SaleForm({
   nextInvoiceNo: string
   /** Stock currently available for one (product, mesh) — see `utils/productionStock.ts`. */
   availableBags: (productId: string, meshSizeId: string) => number
-  onSubmit: (values: SaleSubmit) => void | Promise<void>
+  /** Resolve `false` when the save failed — a new-entry modal then stays open with what was typed. */
+  onSubmit: (values: SaleSubmit) => boolean | void | Promise<boolean | void>
   /** Editing an existing invoice: prefilled, no card wrapper, Save/Cancel instead of Record, and no reset after saving. */
   initialValues?: SaleFormValues
   onCancel?: () => void
+  /** New-entry mode only: the form is shown in a modal, opened and closed by the page. */
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
 }) {
   const editing = initialValues !== undefined
   const idPrefix = editing ? 'edit-sale' : 'sale'
@@ -159,7 +165,7 @@ export function SaleForm({
     watch,
     setValue,
     reset,
-    formState: { errors, isSubmitting, dirtyFields },
+    formState: { errors, isSubmitting, isDirty, dirtyFields },
   } = useForm<SaleFormValues>({
     resolver: zodResolver(schema),
     defaultValues: initialValues ?? {
@@ -232,8 +238,9 @@ export function SaleForm({
   const total = items.reduce((sum, item) => sum + itemCalcs(item).amount, 0)
 
   const submit = handleSubmit(async (values) => {
-    await onSubmit(values)
-    if (editing) return
+    const ok = await onSubmit(values)
+    if (editing || ok === false) return
+    onOpenChange?.(false)
     reset({
       date: values.date,
       customerId: values.customerId,
@@ -256,11 +263,11 @@ export function SaleForm({
   const form = (
       <form onSubmit={submit} noValidate>
         <div className="grid gap-4 sm:grid-cols-3">
-          <Field label="Date" error={errors.date?.message} htmlFor={`${idPrefix}-date`}>
+          <Field required label="Date" error={errors.date?.message} htmlFor={`${idPrefix}-date`}>
             <DatePicker id={`${idPrefix}-date`} max={todayISO()} value={watch('date')} onChange={(v) => setValue('date', v)} />
           </Field>
 
-          <Field label="Customer" error={errors.customerId?.message} htmlFor={`${idPrefix}-customer`}>
+          <Field required label="Customer" error={errors.customerId?.message} htmlFor={`${idPrefix}-customer`}>
             <Select value={customerId} onValueChange={(value) => setValue('customerId', value)}>
               <SelectTrigger id={`${idPrefix}-customer`}>
                 <SelectValue placeholder="Choose a customer" />
@@ -297,7 +304,7 @@ export function SaleForm({
                   </p>
                 )}
                 <div className="grid gap-3 sm:grid-cols-[1.3fr_1fr_0.8fr_0.9fr_auto] sm:items-end">
-                  <Field label="Product" error={itemErrors?.productId?.message}>
+                  <Field required label="Product" error={itemErrors?.productId?.message}>
                     <Controller
                       control={control}
                       name={`items.${index}.productId`}
@@ -318,7 +325,7 @@ export function SaleForm({
                     />
                   </Field>
 
-                  <Field label="Mesh / size" error={itemErrors?.meshSizeId?.message}>
+                  <Field required label="Mesh / size" error={itemErrors?.meshSizeId?.message}>
                     <Controller
                       control={control}
                       name={`items.${index}.meshSizeId`}
@@ -340,6 +347,7 @@ export function SaleForm({
                   </Field>
 
                   <Field
+                    required
                     label="Bags"
                     error={itemErrors?.bags?.message}
                     hint={item?.productId && item?.meshSizeId ? `Available: ${formatNumber(available)}` : undefined}
@@ -358,7 +366,7 @@ export function SaleForm({
                     />
                   </Field>
 
-                  <Field label="Rate / Ton (৳)" error={itemErrors?.ratePerTon?.message}>
+                  <Field required label="Rate / Ton (৳)" error={itemErrors?.ratePerTon?.message}>
                     <Controller
                       control={control}
                       name={`items.${index}.ratePerTon`}
@@ -511,17 +519,8 @@ export function SaleForm({
               Save changes — {formatCurrency(total)}
             </Button>
           </div>
-        ) : (
-          <Button
-            type="submit"
-            size="lg"
-            className="mt-4 w-full"
-            loading={isSubmitting}
-            disabled={customers.length === 0 || products.length === 0 || meshSizes.length === 0}
-          >
-            <Receipt />
-            Record sale — {formatCurrency(total)}
-          </Button>
+          ) : (
+          <button type="submit" hidden />
         )}
 
         {(customers.length === 0 || products.length === 0 || meshSizes.length === 0) && (
@@ -535,11 +534,22 @@ export function SaleForm({
   if (editing) return form
 
   return (
-    <Section
+    <FormDialog
+      open={open}
       title={`New sale — ${nextInvoiceNo}`}
       description="One invoice can hold several products or mesh sizes — add a line for each."
+      size="xl"
+      busy={isSubmitting}
+      dirty={isDirty}
+      submitIcon={<Receipt />}
+      submitLabel={`Record sale — ${formatCurrency(total)}`}
+      submitDisabled={customers.length === 0 || products.length === 0 || meshSizes.length === 0}
+      onSubmit={submit}
+      onClose={() => onOpenChange?.(false)}
+      onDiscard={() => reset()}
+      discardTitle="Discard this sale?"
     >
       {form}
-    </Section>
+    </FormDialog>
   )
 }

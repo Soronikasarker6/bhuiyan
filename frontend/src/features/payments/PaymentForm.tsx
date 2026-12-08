@@ -4,9 +4,8 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { Banknote } from 'lucide-react'
 import type { Account, Customer } from '@/types'
-import { Section } from '@/components/PageHeader'
+import { FormDialog, FormSection } from '@/components/FormDialog'
 import { Field } from '@/components/Field'
-import { Button } from '@/components/ui/button'
 import { Input, Textarea } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { DatePicker } from '@/components/ui/date-picker'
@@ -43,12 +42,17 @@ export function PaymentForm({
   customers,
   balanceOf,
   accounts,
+  open,
+  onOpenChange,
   onSubmit,
 }: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
   customers: Customer[]
   balanceOf: (customerId: string) => number
   accounts: Account[]
-  onSubmit: (values: PaymentSubmit) => void | Promise<void>
+  /** Resolve `false` when the save failed — the modal then stays open with what was typed. */
+  onSubmit: (values: PaymentSubmit) => boolean | void | Promise<boolean | void>
 }) {
   const {
     register,
@@ -56,7 +60,7 @@ export function PaymentForm({
     watch,
     setValue,
     reset,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<PaymentFormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -78,10 +82,12 @@ export function PaymentForm({
   const balanceAfter = currentBalance - amount
 
   const submit = handleSubmit(async (values) => {
-    await onSubmit({
+    const ok = await onSubmit({
       ...(values as PaymentSubmit),
       accountId: values.accountId === NONE ? undefined : values.accountId,
     })
+    if (ok === false) return
+    onOpenChange(false)
     reset({
       customerId: values.customerId,
       date: values.date,
@@ -93,10 +99,26 @@ export function PaymentForm({
   })
 
   return (
-    <Section title="Cash In" description="Money received from a customer — reduces due, or adds to Advance.">
+    <FormDialog
+      open={open}
+      title="New Cash In"
+      description="Money received from a customer — reduces due, or adds to Advance."
+      size="md"
+      busy={isSubmitting}
+      dirty={isDirty}
+      submitVariant="success"
+      submitIcon={<Banknote />}
+      submitLabel={amount > 0 ? `Record Cash In — ${formatCurrency(amount)}` : 'Record Cash In'}
+      submitDisabled={customers.length === 0}
+      onSubmit={submit}
+      onClose={() => onOpenChange(false)}
+      onDiscard={() => reset()}
+      discardTitle="Discard this Cash In?"
+    >
       <form onSubmit={submit} noValidate>
+        <FormSection title="Customer">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Customer" error={errors.customerId?.message} htmlFor="pay-customer">
+          <Field required label="Customer" error={errors.customerId?.message} htmlFor="pay-customer">
             <Select value={customerId} onValueChange={(v) => setValue('customerId', v)}>
               <SelectTrigger id="pay-customer">
                 <SelectValue placeholder="Choose a customer" />
@@ -111,7 +133,7 @@ export function PaymentForm({
             </Select>
           </Field>
 
-          <Field label="Date" error={errors.date?.message} htmlFor="pay-date">
+          <Field required label="Date" error={errors.date?.message} htmlFor="pay-date">
             <DatePicker id="pay-date" max={todayISO()} value={watch('date')} onChange={(v) => setValue('date', v)} />
           </Field>
         </div>
@@ -125,8 +147,11 @@ export function PaymentForm({
           </div>
         )}
 
-        <div className="mt-4">
-          <Field label="Amount (৳)" error={errors.amount?.message} htmlFor="pay-amount">
+        </FormSection>
+
+        <FormSection title="Amount & method">
+        <div>
+          <Field required label="Amount (৳)" error={errors.amount?.message} htmlFor="pay-amount">
             <Input id="pay-amount" type="number" min={0} step="1" inputMode="numeric" {...register('amount')} />
           </Field>
         </div>
@@ -174,17 +199,20 @@ export function PaymentForm({
           </Field>
         </div>
 
-        <div className="mt-4">
+        </FormSection>
+
+        <FormSection title="Notes">
+        <div>
           <Field label="Notes (optional)" htmlFor="pay-notes">
             <Textarea id="pay-notes" rows={2} {...register('notes')} />
           </Field>
         </div>
 
-        <Button type="submit" size="lg" variant="success" className="mt-4 w-full" loading={isSubmitting} disabled={customers.length === 0}>
-          <Banknote />
-          Record Cash In
-        </Button>
+        </FormSection>
+
+        {/* Enter in a field still submits; the visible button lives in the footer. */}
+        <button type="submit" hidden />
       </form>
-    </Section>
+    </FormDialog>
   )
 }

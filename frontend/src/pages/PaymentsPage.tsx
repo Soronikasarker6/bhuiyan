@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Banknote, Users } from 'lucide-react'
+import { Banknote, Plus, Users } from 'lucide-react'
 import { toast } from 'sonner'
 import type { CustomerLedgerRow } from '@/types'
 import { Section } from '@/components/PageHeader'
@@ -39,6 +39,7 @@ type PaymentRow = CustomerLedgerRow & { customerName?: string }
 export default function PaymentsPage() {
   const { data, loading, recordPayment, updatePayment, deletePayment } = useAppData()
   const canCreate = usePermission(PERMISSIONS.CASH_IN_CREATE)
+  const [newOpen, setNewOpen] = useState(false)
   const canEdit = usePermission(PERMISSIONS.CASH_IN_EDIT)
   const canDelete = usePermission(PERMISSIONS.CASH_IN_DELETE)
 
@@ -95,10 +96,12 @@ export default function PaymentsPage() {
           ? `${formatCurrency(values.amount - overpayment)} applied to due · ${formatCurrency(overpayment)} added to Advance`
           : formatCurrency(values.amount),
       })
+      return true
     } catch (error) {
       toast.error('Could not record the payment', {
         description: error instanceof Error ? error.message : undefined,
       })
+      return false
     }
   }
 
@@ -161,12 +164,22 @@ export default function PaymentsPage() {
       </StatGrid>
 
       {canCreate && (
-        <div className="mb-4">
-          <PaymentForm customers={data.customers} balanceOf={balanceOf} accounts={data.accounts} onSubmit={recordCashIn} />
-        </div>
+        <PaymentForm open={newOpen} onOpenChange={setNewOpen} customers={data.customers} balanceOf={balanceOf} accounts={data.accounts} onSubmit={recordCashIn} />
       )}
 
-      <Section title="Cash In history" description={`${paymentRows.length} payments recorded`} noPadding>
+      <Section
+        title="Cash In history"
+        description={`${paymentRows.length} payments recorded`}
+        noPadding
+        actions={
+          canCreate && (
+            <Button size="sm" variant="success" onClick={() => setNewOpen(true)}>
+              <Plus />
+              New Cash In
+            </Button>
+          )
+        }
+      >
         <CustomerLedgerTable
           rows={paymentRows}
           showCustomer

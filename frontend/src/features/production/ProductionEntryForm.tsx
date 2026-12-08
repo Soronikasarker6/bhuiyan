@@ -4,9 +4,8 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { Boxes, Plus } from 'lucide-react'
 import type { MeshSize, Product } from '@/types'
-import { Section } from '@/components/PageHeader'
+import { FormDialog, FormSection } from '@/components/FormDialog'
 import { Field } from '@/components/Field'
-import { Button } from '@/components/ui/button'
 import { Input, Textarea } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { DatePicker } from '@/components/ui/date-picker'
@@ -80,15 +79,20 @@ export function ProductionEntryForm({
   meshSizes,
   availableTon,
   cycleClosed,
+  open,
+  onOpenChange,
   onSubmit,
 }: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
   products: Product[]
   meshSizes: MeshSize[]
   /** The material's Current Raw Stock in tons — imported, less production and wastage. */
   availableTon: (productId: string) => number
   /** Whether a date, for a product, falls inside an already-closed shipment cycle. */
   cycleClosed: (productId: string, date: string) => boolean
-  onSubmit: (values: ProductionSubmit) => void | Promise<void>
+  /** Resolve `false` when the save failed — the modal then stays open with what was typed. */
+  onSubmit: (values: ProductionSubmit) => boolean | void | Promise<boolean | void>
 }) {
   const productName = (productId: string) => products.find((p) => p.id === productId)?.name ?? 'this product'
   const schema = buildSchema(availableTon, cycleClosed, productName, (meshId) => bagKgOf(meshSizes, meshId))
@@ -99,7 +103,7 @@ export function ProductionEntryForm({
     watch,
     setValue,
     reset,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<ProductionFormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -132,19 +136,35 @@ export function ProductionEntryForm({
   const rawStockAfter = rawStockNow - tonsRequested
 
   const submit = handleSubmit(async (values) => {
-    await onSubmit(values as ProductionSubmit)
+    const ok = await onSubmit(values as ProductionSubmit)
+    if (ok === false) return
+    onOpenChange(false)
     reset({ date: values.date, productId: values.productId, meshId: values.meshId, bags: '' as unknown as number, notes: '' })
   })
 
   return (
-    <Section title="New production entry" description="Today's bagging, mesh by mesh — kg and tons are worked out for you.">
+    <FormDialog
+      open={open}
+      title="New production entry"
+      description="Today's bagging, mesh by mesh — kg and tons are worked out for you."
+      busy={isSubmitting}
+      dirty={isDirty}
+      submitIcon={<Plus />}
+      submitLabel="Record production"
+      submitDisabled={products.length === 0 || meshSizes.length === 0}
+      onSubmit={submit}
+      onClose={() => onOpenChange(false)}
+      onDiscard={() => reset()}
+      discardTitle="Discard this production entry?"
+    >
       <form onSubmit={submit} noValidate>
+        <FormSection title="Entry details">
         <div className="grid gap-4 sm:grid-cols-3">
-          <Field label="Date" error={errors.date?.message} htmlFor="prodstk-date">
+          <Field required label="Date" error={errors.date?.message} htmlFor="prodstk-date">
             <DatePicker id="prodstk-date" max={todayISO()} value={watch('date')} onChange={(v) => setValue('date', v)} />
           </Field>
 
-          <Field label="Limestone / Product" error={errors.productId?.message} htmlFor="prodstk-product">
+          <Field required label="Limestone / Product" error={errors.productId?.message} htmlFor="prodstk-product">
             <Select value={productId} onValueChange={(value) => setValue('productId', value)}>
               <SelectTrigger id="prodstk-product" className="field-highlight">
                 <SelectValue placeholder="Choose a product" />
@@ -159,7 +179,7 @@ export function ProductionEntryForm({
             </Select>
           </Field>
 
-          <Field label="Mesh" error={errors.meshId?.message} htmlFor="prodstk-mesh">
+          <Field required label="Mesh" error={errors.meshId?.message} htmlFor="prodstk-mesh">
             <Select value={meshId} onValueChange={(value) => setValue('meshId', value)}>
               <SelectTrigger id="prodstk-mesh" className="field-highlight">
                 <SelectValue placeholder="Choose a mesh" />
@@ -174,9 +194,11 @@ export function ProductionEntryForm({
             </Select>
           </Field>
         </div>
+        </FormSection>
 
-        <div className="mt-4">
-          <Field label="Today's production (bags)" error={errors.bags?.message} htmlFor="prodstk-bags">
+        <FormSection title="Quantity">
+        <div>
+          <Field required label="Today's production (bags)" error={errors.bags?.message} htmlFor="prodstk-bags">
             <Input
               id="prodstk-bags"
               type="number"
@@ -233,22 +255,19 @@ export function ProductionEntryForm({
           </div>
         )}
 
-        <div className="mt-4">
+        </FormSection>
+
+        <FormSection title="Notes">
+        <div>
           <Field label="Notes (optional)" htmlFor="prodstk-notes">
             <Textarea id="prodstk-notes" rows={2} {...register('notes')} />
           </Field>
         </div>
 
-        <Button
-          type="submit"
-          size="lg"
-          className="mt-4 w-full"
-          loading={isSubmitting}
-          disabled={products.length === 0 || meshSizes.length === 0}
-        >
-          <Plus />
-          Record production
-        </Button>
+        </FormSection>
+
+        {/* Enter in a field still submits; the visible button lives in the footer. */}
+        <button type="submit" hidden />
 
         {meshSizes.length === 0 && (
           <p className="mt-2 text-center text-xs text-muted-foreground">
@@ -256,6 +275,6 @@ export function ProductionEntryForm({
           </p>
         )}
       </form>
-    </Section>
+    </FormDialog>
   )
 }

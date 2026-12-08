@@ -1,0 +1,42 @@
+/*
+ * Roomier fields for daily data entry — scoped to entry modals only, so the
+ * compact density everywhere else in the app is untouched.
+ */
+.body :global(input:not([type='checkbox']):not([type='radio']):not([type='hidden'])) {
+  height: 2.5rem;
+  font-size: 0.9375rem;
+}
+
+.body :global(textarea) {
+  font-size: 0.9375rem;
+}
+
+.body :global(ui5-select),
+.body :global(ui5-date-picker),
+.body :global(ui5-date-range-picker) {
+  height: 2.5rem;
+  font-size: 0.9375rem;
+}
+
+.intro {
+  margin-bottom: 1.25rem;
+  padding-inline: 0.25rem;
+  font-size: 0.875rem;
+  color: hsl(var(--muted-foreground));
+}
+
+/* A titled block inside an entry modal — e.g. Entry details, Quantity, Notes. */
+.section + .section {
+  margin-top: 1.25rem;
+  border-top: 1px solid hsl(var(--border));
+  padding-top: 1.25rem;
+}
+
+.sectionTitle {
+  margin-bottom: 0.75rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: hsl(var(--muted-foreground));
+}

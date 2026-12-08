@@ -3,7 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { Receipt, Scale } from 'lucide-react'
 import type { Account, Customer, Product } from '@/types'
-import { Section } from '@/components/PageHeader'
+import { FormDialog } from '@/components/FormDialog'
 import { Field } from '@/components/Field'
 import { Button } from '@/components/ui/button'
 import { Input, Textarea } from '@/components/ui/input'
@@ -101,6 +101,8 @@ export function RawMaterialSaleForm({
   onSubmit,
   initialValues,
   onCancel,
+  open = false,
+  onOpenChange,
 }: {
   customers: Customer[]
   /** The raw material master — every limestone type, from the same product list imports use. */
@@ -111,10 +113,14 @@ export function RawMaterialSaleForm({
   availableRawTon: (productId: string) => number
   /** Credit the customer already holds, for the due/advance line. */
   customerAdvance: (customerId: string) => number
-  onSubmit: (values: RawMaterialSaleValues) => void | Promise<void>
+  /** Resolve `false` when the save failed — a new-entry modal then stays open with what was typed. */
+  onSubmit: (values: RawMaterialSaleValues) => boolean | void | Promise<boolean | void>
   /** Editing an existing sale: prefilled, no card wrapper, Save/Cancel instead of Record, and no reset after saving. */
   initialValues?: RawMaterialSaleValues
   onCancel?: () => void
+  /** New-entry mode only: the form is shown in a modal, opened and closed by the page. */
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
 }) {
   const editing = initialValues !== undefined
   const idPrefix = editing ? 'edit-raw-sale' : 'raw-sale'
@@ -143,7 +149,7 @@ export function RawMaterialSaleForm({
     getValues,
     trigger,
     reset,
-    formState: { errors, isSubmitting, isSubmitted },
+    formState: { errors, isSubmitting, isDirty, isSubmitted },
   } = useForm<RawMaterialSaleValues>({
     resolver: zodResolver(buildSchema(availableRawTon)),
     defaultValues: initialValues ?? blank(),
@@ -182,8 +188,9 @@ export function RawMaterialSaleForm({
   }
 
   const submit = handleSubmit(async (values) => {
-    await onSubmit(values)
-    if (editing) return
+    const ok = await onSubmit(values)
+    if (editing || ok === false) return
+    onOpenChange?.(false)
     reset({ ...blank(), date: values.date, customerId: values.customerId, productId: values.productId })
   })
 
@@ -192,11 +199,11 @@ export function RawMaterialSaleForm({
   const form = (
     <form onSubmit={submit} noValidate>
       <div className="grid gap-4 sm:grid-cols-3">
-        <Field label="Sale date" error={errors.date?.message} htmlFor={`${idPrefix}-date`}>
+        <Field required label="Sale date" error={errors.date?.message} htmlFor={`${idPrefix}-date`}>
           <DatePicker id={`${idPrefix}-date`} max={todayISO()} value={watch('date')} onChange={(v) => setValue('date', v)} />
         </Field>
 
-        <Field label="Customer" error={errors.customerId?.message} htmlFor={`${idPrefix}-customer`}>
+        <Field required label="Customer" error={errors.customerId?.message} htmlFor={`${idPrefix}-customer`}>
           <Select value={customerId} onValueChange={(value) => setValue('customerId', value)}>
             <SelectTrigger id={`${idPrefix}-customer`}>
               <SelectValue placeholder="Choose a customer" />
@@ -217,7 +224,7 @@ export function RawMaterialSaleForm({
       </div>
 
       <div className="mt-4 grid gap-4 sm:grid-cols-3">
-        <Field label="Raw material type" error={errors.productId?.message} htmlFor={`${idPrefix}-material`}>
+        <Field required label="Raw material type" error={errors.productId?.message} htmlFor={`${idPrefix}-material`}>
           <Select value={productId} onValueChange={(value) => setValue('productId', value, { shouldValidate: true })}>
             <SelectTrigger id={`${idPrefix}-material`}>
               <SelectValue placeholder="Choose the raw material" />
@@ -238,7 +245,7 @@ export function RawMaterialSaleForm({
           </div>
         </Field>
 
-        <Field label="Rate / Ton (৳)" error={errors.ratePerTon?.message} htmlFor={`${idPrefix}-rate`}>
+        <Field required label="Rate / Ton (৳)" error={errors.ratePerTon?.message} htmlFor={`${idPrefix}-rate`}>
           <Controller
             control={control}
             name="ratePerTon"
@@ -287,7 +294,7 @@ export function RawMaterialSaleForm({
             />
           </Field>
 
-          <Field label="Net weight (kg)" error={errors.netWeightKg?.message} htmlFor={`${idPrefix}-net`} hint={netHint}>
+          <Field required label="Net weight (kg)" error={errors.netWeightKg?.message} htmlFor={`${idPrefix}-net`} hint={netHint}>
             <Input
               id={`${idPrefix}-net`}
               type="number"
@@ -364,17 +371,8 @@ export function RawMaterialSaleForm({
             Save changes — {formatCurrency(total)}
           </Button>
         </div>
-      ) : (
-        <Button
-          type="submit"
-          size="lg"
-          className="mt-4 w-full"
-          loading={isSubmitting}
-          disabled={customers.length === 0 || products.length === 0}
-        >
-          <Receipt />
-          Record raw material sale — {formatCurrency(total)}
-        </Button>
+        ) : (
+        <button type="submit" hidden />
       )}
 
       {(customers.length === 0 || products.length === 0) && (
@@ -388,11 +386,22 @@ export function RawMaterialSaleForm({
   if (editing) return form
 
   return (
-    <Section
+    <FormDialog
+      open={open}
       title={`New raw material sale — ${nextInvoiceNo}`}
       description="Raw limestone sold straight from the yard, by net weight. Deducted from raw stock, not from bagged stock."
+      size="xl"
+      busy={isSubmitting}
+      dirty={isDirty}
+      submitIcon={<Receipt />}
+      submitLabel={`Record raw material sale — ${formatCurrency(total)}`}
+      submitDisabled={customers.length === 0 || products.length === 0}
+      onSubmit={submit}
+      onClose={() => onOpenChange?.(false)}
+      onDiscard={() => reset()}
+      discardTitle="Discard this raw material sale?"
     >
       {form}
-    </Section>
+    </FormDialog>
   )
 }
