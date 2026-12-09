@@ -160,6 +160,9 @@ class Permissions
 
     public const TRADERS_SETTINGS_EDIT = 'TRADERS_SETTINGS_EDIT';
 
+    /** Bhuiyan Traders' own Audit History — read-only, Admin-only, like AUDIT_VIEW is for Industry. */
+    public const TRADERS_AUDIT_VIEW = 'TRADERS_AUDIT_VIEW';
+
     /** @return list<string> every permission name, for seeding and the role editor's checklist. */
     public static function all(): array
     {

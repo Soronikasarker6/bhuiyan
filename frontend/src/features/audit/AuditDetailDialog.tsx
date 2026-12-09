@@ -5,7 +5,7 @@ import { ArrowRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/misc'
 import { StoneLoader } from '@/components/ui/stone-loader'
-import { auditService } from '@/services/api/auditService'
+import { auditService, type AuditService } from '@/services/api/auditService'
 import { actionLabel, actionTone, fieldLabel, isMoneyField } from '@/constants/audit'
 import type { AuditLogDetail } from '@/types'
 import { formatCurrency, formatDateTime } from '@/utils/format'
@@ -26,9 +26,12 @@ import { cn } from '@/utils/cn'
 export function AuditDetailDialog({
   id,
   onOpenChange,
+  service = auditService,
 }: {
   id: string | null
   onOpenChange: (open: boolean) => void
+  /** Which business's trail to read the event from — Industry's by default. */
+  service?: AuditService
 }) {
   const [detail, setDetail] = useState<AuditLogDetail | null>(null)
   const [loading, setLoading] = useState(false)
@@ -44,7 +47,7 @@ export function AuditDetailDialog({
     setShowAll(false)
     setDetail(null)
 
-    auditService
+    service
       .show(id)
       .then((result) => {
         if (!cancelled) setDetail(result)

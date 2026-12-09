@@ -179,7 +179,11 @@ class TradersFoundationTest extends TestCase
         $traders = fn (string $role) => Role::findByName($role, 'api')->permissions->pluck('name')
             ->filter(fn ($p) => str_starts_with($p, 'TRADERS_'))->sort()->values()->all();
 
-        $this->assertCount(20, $traders('Admin'));
+        $this->assertCount(21, $traders('Admin'));
+        // Audit History stays Admin-only on Traders, as it is on Industry.
+        $this->assertContains('TRADERS_AUDIT_VIEW', $traders('Admin'));
+        $this->assertNotContains('TRADERS_AUDIT_VIEW', $traders('Manager'));
+        $this->assertNotContains('TRADERS_AUDIT_VIEW', $traders('Staff'));
         $this->assertContains('TRADERS_RECEIPTS_EDIT', $traders('Manager'));
         $this->assertNotContains('TRADERS_RECEIPTS_EDIT', $traders('Staff'));
         $this->assertNotContains('TRADERS_SETTINGS_EDIT', $traders('Manager'));
@@ -237,5 +241,38 @@ class TradersFoundationTest extends TestCase
         $this->assertSame('opening_balance', $ledger[0]['type']);
         $this->assertEquals(12500, $ledger[0]['debit']);
         $this->assertSame([], $this->getJson('/api/app-data')->json('customerTransactions'));
+    }
+
+    // ---------------------------------------------------- separate audit trails
+
+    /** Each business reads only its own Audit History, and cannot open the other's rows by id. */
+    public function test_audit_history_is_separate_for_each_business(): void
+    {
+        $audit = app(\App\Services\AuditLogger::class);
+        $industryLog = app(CompanyContext::class)->run(Company::INDUSTRY, fn () => $audit->record('CashTransaction', 1, 'CREATE', ['record' => 'IND-ROW']));
+        $tradersLog = $this->traders(fn () => $audit->record('CashTransaction', 2, 'CREATE', ['record' => 'TRD-ROW']));
+
+        $this->assertSame('industry', $industryLog->company);
+        $this->assertSame('traders', $tradersLog->company);
+
+        $this->as('Admin');
+
+        $industry = collect($this->getJson('/api/audit-logs')->assertOk()->json('data'))->pluck('record')->all();
+        $traders = collect($this->getJson('/api/traders/audit-logs')->assertOk()->json('data'))->pluck('record')->all();
+
+        $this->assertContains('IND-ROW', $industry);
+        $this->assertNotContains('TRD-ROW', $industry);
+        $this->assertContains('TRD-ROW', $traders);
+        $this->assertNotContains('IND-ROW', $traders);
+
+        $this->getJson("/api/audit-logs/{$tradersLog->id}")->assertNotFound();
+        $this->getJson("/api/traders/audit-logs/{$industryLog->id}")->assertNotFound();
+        $this->getJson("/api/traders/audit-logs/{$tradersLog->id}")->assertOk();
+    }
+
+    public function test_traders_audit_history_is_admin_only(): void
+    {
+        $this->as('Manager');
+        $this->getJson('/api/traders/audit-logs')->assertForbidden();
     }
 }

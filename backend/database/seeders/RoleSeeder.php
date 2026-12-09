@@ -20,6 +20,7 @@ class RoleSeeder extends Seeder
      */
     private const ADMIN_ONLY = [
         Permissions::AUDIT_VIEW,
+        Permissions::TRADERS_AUDIT_VIEW,
         Permissions::CUSTOMER_INTERNAL_LEDGER_VIEW,
         Permissions::SALES_REVERSE,
         Permissions::PRODUCTION_REVERSE,

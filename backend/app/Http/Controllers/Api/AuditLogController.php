@@ -61,12 +61,12 @@ class AuditLogController extends Controller
     public function filters()
     {
         return response()->json([
-            'users' => User::whereIn('id', AuditLog::query()->distinct()->pluck('performed_by_user_id')->filter())
+            'users' => User::whereIn('id', AuditLog::query()->forCurrentCompany()->distinct()->pluck('performed_by_user_id')->filter())
                 ->orderBy('name')->get(['id', 'name'])
                 ->map(fn (User $u) => ['id' => (string) $u->id, 'name' => $u->name])
                 ->values(),
-            'actions' => AuditLog::query()->distinct()->orderBy('action')->pluck('action')->values(),
-            'modules' => AuditLog::query()->distinct()->orderBy('module')->pluck('module')->values(),
+            'actions' => AuditLog::query()->forCurrentCompany()->distinct()->orderBy('action')->pluck('action')->values(),
+            'modules' => AuditLog::query()->forCurrentCompany()->distinct()->orderBy('module')->pluck('module')->values(),
             'all_actions' => AuditAction::all(),
             'all_modules' => array_values(array_unique(array_values(AuditEntity::MODULES))),
         ]);
@@ -84,7 +84,7 @@ class AuditLogController extends Controller
      */
     public function show(int $auditLog)
     {
-        $log = AuditLog::with('performedBy:id,name')->findOrFail($auditLog);
+        $log = AuditLog::forCurrentCompany()->with('performedBy:id,name')->findOrFail($auditLog);
 
         return response()->json($this->presentDetail($log));
     }
@@ -125,7 +125,7 @@ class AuditLogController extends Controller
     /** @return Builder<AuditLog> */
     private function filtered(Request $request): Builder
     {
-        return AuditLog::query()
+        return AuditLog::query()->forCurrentCompany()
             ->when($request->filled('user_id'), fn (Builder $q) => $q->where('performed_by_user_id', $request->integer('user_id')))
             ->when($request->filled('action'), fn (Builder $q) => $q->where('action', $request->string('action')))
             ->when($request->filled('module'), fn (Builder $q) => $q->where('module', $request->string('module')))

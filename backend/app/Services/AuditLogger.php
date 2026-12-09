@@ -94,6 +94,8 @@ class AuditLogger
             'reason' => $this->trimmed($options['reason'] ?? null),
             'metadata' => $options['metadata'] ?? null,
             'ip_address' => Request::ip(),
+            // Which business's trail this belongs to — null only before one is chosen (sign-in).
+            'company' => app(CompanyContext::class)->currentOrNull(),
         ]);
     }
 

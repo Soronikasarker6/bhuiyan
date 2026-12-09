@@ -209,6 +209,14 @@ Route::middleware(['auth:sanctum', 'company:industry', 'account'])->group(functi
     // a 404 here and vice versa), and TRADERS_* permissions — never Industry
     // ones — gate each route.
     Route::middleware('company:traders')->prefix('traders')->name('traders.')->group(function () {
+        // Audit History — Bhuiyan Traders' own trail only. Read-only, Admin-only.
+        Route::middleware('permission:'.P::TRADERS_AUDIT_VIEW)->prefix('audit-logs')->group(function () {
+            Route::get('/', [AuditLogController::class, 'index']);
+            Route::get('filters', [AuditLogController::class, 'filters']);
+            Route::get('export', [AuditLogController::class, 'export']);
+            Route::get('{auditLog}', [AuditLogController::class, 'show'])->whereNumber('auditLog');
+        });
+
         // Traders' own user accounts (separate from Industry's): Settings → Users.
         Route::get('users', [UserController::class, 'index'])->middleware('permission:'.P::TRADERS_SETTINGS_VIEW);
         // Traders' Roles tab: shared roles (Traders permissions only) plus Traders-only roles.

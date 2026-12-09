@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Support\Company;
+use App\Support\CompanyContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -52,6 +54,24 @@ class AuditLog extends Model
     public function performedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'performed_by_user_id');
+    }
+
+    /**
+     * Only the current business's history. Bhuiyan Industry and Bhuiyan
+     * Traders each read their own trail; a row recorded before any business
+     * was chosen (sign-in / sign-out) has no company and is shown with
+     * Industry's, as it always was.
+     */
+    public function scopeForCurrentCompany(Builder $query): Builder
+    {
+        $company = app(CompanyContext::class)->current();
+
+        return $query->where(function (Builder $q) use ($company) {
+            $q->where('company', $company);
+            if ($company === Company::INDUSTRY) {
+                $q->orWhereNull('company');
+            }
+        });
     }
 
     /** Every audit row for one record, oldest first — the "history of TX-000123" view. */

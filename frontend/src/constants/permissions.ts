@@ -111,6 +111,8 @@ export const PERMISSIONS = {
   TRADERS_RECEIPTS_DELETE: 'TRADERS_RECEIPTS_DELETE',
   TRADERS_SETTINGS_VIEW: 'TRADERS_SETTINGS_VIEW',
   TRADERS_SETTINGS_EDIT: 'TRADERS_SETTINGS_EDIT',
+  /** Bhuiyan Traders' own Audit History — Admin-only, like AUDIT_VIEW is for Industry. */
+  TRADERS_AUDIT_VIEW: 'TRADERS_AUDIT_VIEW',
 } as const
 
 export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS]
@@ -217,4 +219,5 @@ export const PERMISSION_GROUPS: Array<{ label: string; permissions: Permission[]
     permissions: [PERMISSIONS.TRADERS_RECEIPTS_VIEW, PERMISSIONS.TRADERS_RECEIPTS_CREATE, PERMISSIONS.TRADERS_RECEIPTS_EDIT, PERMISSIONS.TRADERS_RECEIPTS_DELETE],
   },
   { label: 'Traders — Settings', permissions: [PERMISSIONS.TRADERS_SETTINGS_VIEW, PERMISSIONS.TRADERS_SETTINGS_EDIT] },
+  { label: 'Traders — Audit History', permissions: [PERMISSIONS.TRADERS_AUDIT_VIEW] },
 ]

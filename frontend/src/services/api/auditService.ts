@@ -30,16 +30,22 @@ function queryString(query: AuditQuery): string {
   })
 }
 
-export const auditService = {
+/**
+ * One business's audit API: '' is Bhuiyan Industry's trail, '/traders' is
+ * Bhuiyan Traders' — the backend keeps the two apart and each base only ever
+ * returns its own business's records.
+ */
+export function createAuditService(base: '' | '/traders') {
+  return {
   async list(query: AuditQuery = {}): Promise<AuditLogPage> {
-    return mapEntity<AuditLogPage>(await http.get(`/audit-logs${queryString(query)}`))
+    return mapEntity<AuditLogPage>(await http.get(`${base}/audit-logs${queryString(query)}`))
   },
 
   async show(id: string): Promise<AuditLogDetail> {
     // `mapEntity` camelCases keys, which is right for the envelope but wrong
     // for `before`/`after`: those are verbatim snapshots of what was stored
     // and their keys are part of the record. They are re-attached raw below.
-    const raw = (await http.get(`/audit-logs/${id}`)) as Record<string, unknown>
+    const raw = (await http.get(`${base}/audit-logs/${id}`)) as Record<string, unknown>
     const mapped = mapEntity<AuditLogDetail>(raw)
 
     return {
@@ -52,7 +58,7 @@ export const auditService = {
   },
 
   async filters(): Promise<AuditFilterOptions> {
-    return mapEntity<AuditFilterOptions>(await http.get('/audit-logs/filters'))
+    return mapEntity<AuditFilterOptions>(await http.get(`${base}/audit-logs/filters`))
   },
 
   /**
@@ -63,10 +69,10 @@ export const auditService = {
    * bare `window.open` would arrive without a token and be refused.
    */
   async exportCsv(query: AuditQuery = {}): Promise<Blob> {
-    const base = import.meta.env.VITE_API_URL ?? 'http://localhost:8000/api'
+    const apiUrl = import.meta.env.VITE_API_URL ?? 'http://localhost:8000/api'
     const token = getToken()
 
-    const response = await fetch(`${base}/audit-logs/export${queryString(query)}`, {
+    const response = await fetch(`${apiUrl}${base}/audit-logs/export${queryString(query)}`, {
       headers: token ? { Authorization: `Bearer ${token}` } : undefined,
     })
 
@@ -81,3 +87,12 @@ export const auditService = {
     return response.blob()
   },
 }
+}
+
+export type AuditService = ReturnType<typeof createAuditService>
+
+/** Bhuiyan Industry's Audit History. */
+export const auditService = createAuditService('')
+
+/** Bhuiyan Traders' own Audit History — never includes an Industry record. */
+export const tradersAuditService = createAuditService('/traders')

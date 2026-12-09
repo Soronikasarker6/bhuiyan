@@ -1,3 +1,5 @@
+import tradersLogo from '@/assets/traders-logo.webp'
+import { tradersAuditService } from '@/services/api/auditService'
 import { Suspense, lazy, useEffect } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AppLayout } from '@/layouts/AppLayout'
@@ -72,6 +74,22 @@ function SeoForRoute() {
 
   useEffect(() => {
     document.title = isPublic ? PUBLIC_TITLE : pathname.startsWith('/bhuiyantraders') ? TRADERS_TITLE : APP_TITLE
+
+    // Bhuiyan Traders pages show the Traders logo in the browser tab; every
+    // other page keeps the Industry icon. The original href is remembered on
+    // each <link> so switching back restores it exactly.
+    const traders = pathname.startsWith('/bhuiyantraders')
+    document.querySelectorAll<HTMLLinkElement>('link[rel="icon"], link[rel="apple-touch-icon"]').forEach((link) => {
+      if (!link.dataset.industryHref) {
+        link.dataset.industryHref = link.href
+        link.dataset.industryType = link.type
+      }
+      const href = traders ? tradersLogo : link.dataset.industryHref
+      if (link.href !== new URL(href, document.baseURI).href) {
+        link.href = href
+        if (link.rel === 'icon') link.type = traders ? 'image/webp' : link.dataset.industryType ?? link.type
+      }
+    })
 
     let robots = document.querySelector<HTMLMetaElement>('meta[name="robots"]')
     if (isPublic) {
@@ -189,6 +207,8 @@ export function AppRouter() {
             <Route path="/bhuiyantraders/ledger" element={<Page permission={PERMISSIONS.TRADERS_LEDGER_VIEW}><TradersLedgerPage /></Page>} />
             <Route path="/bhuiyantraders/receipts" element={<Page permission={PERMISSIONS.TRADERS_RECEIPTS_VIEW}><TradersMoneyReceiptsPage /></Page>} />
             <Route path="/bhuiyantraders/reports" element={<Page permission={PERMISSIONS.TRADERS_REPORTS_VIEW}><TradersReportsPage /></Page>} />
+            {/* Declared before /bhuiyantraders/settings so the more specific path wins. */}
+            <Route path="/bhuiyantraders/settings/audit-history" element={<Page permission={PERMISSIONS.TRADERS_AUDIT_VIEW}><AuditHistoryPage service={tradersAuditService} /></Page>} />
             <Route path="/bhuiyantraders/settings" element={<Page permission={PERMISSIONS.TRADERS_SETTINGS_VIEW}><TradersSettingsPage /></Page>} />
           </Route>
         </Route>

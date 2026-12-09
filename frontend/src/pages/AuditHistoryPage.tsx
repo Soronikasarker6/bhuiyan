@@ -13,7 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { StoneLoader } from '@/components/ui/stone-loader'
 import { AuditDetailDialog } from '@/features/audit/AuditDetailDialog'
 import { usePageHeader } from '@/hooks/usePageHeader'
-import { auditService } from '@/services/api/auditService'
+import { auditService, type AuditService } from '@/services/api/auditService'
 import { actionLabel, actionTone } from '@/constants/audit'
 import type { AuditFilterOptions, AuditLogRow, AuditQuery } from '@/types'
 import { formatDateTime } from '@/utils/format'
@@ -39,7 +39,12 @@ const ALL = '__all__'
  * nothing here is cached in localStorage — the rows live only as long as the
  * screen is open (§25).
  */
-export default function AuditHistoryPage() {
+export default function AuditHistoryPage({
+  service = auditService,
+}: {
+  /** Which business's trail this screen reads — Industry's by default. */
+  service?: AuditService
+} = {}) {
   const [rows, setRows] = useState<AuditLogRow[]>([])
   const [options, setOptions] = useState<AuditFilterOptions>({ users: [], actions: [], modules: [] })
   const [total, setTotal] = useState(0)
@@ -73,7 +78,7 @@ export default function AuditHistoryPage() {
   const load = useCallback(async () => {
     setBusy(true)
     try {
-      const result = await auditService.list({ ...query, search: debouncedSearch })
+      const result = await service.list({ ...query, search: debouncedSearch })
       setRows(result.data)
       setTotal(result.meta.total)
       setLastPage(result.meta.lastPage)
@@ -95,7 +100,7 @@ export default function AuditHistoryPage() {
   }, [load])
 
   useEffect(() => {
-    auditService.filters().then(setOptions).catch(() => undefined)
+    service.filters().then(setOptions).catch(() => undefined)
   }, [])
 
   // Any filter change starts again from the first page — page 4 of the old
@@ -120,7 +125,7 @@ export default function AuditHistoryPage() {
   const exportCsv = async () => {
     setExporting(true)
     try {
-      const blob = await auditService.exportCsv({ ...query, search: debouncedSearch, page: undefined, perPage: undefined })
+      const blob = await service.exportCsv({ ...query, search: debouncedSearch, page: undefined, perPage: undefined })
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
@@ -142,13 +147,7 @@ export default function AuditHistoryPage() {
   usePageHeader({
     title: 'Audit History',
     description:
-      'Every recorded action across the system — who did it, when, and what changed. Visible to administrators only; entries can never be edited or removed.',
-    actions: (
-      <Button variant="outline" onClick={exportCsv} loading={exporting} disabled={total === 0}>
-        <Download />
-        Export CSV
-      </Button>
-    ),
+      `Visible to administrators only`,
   })
 
   if (loading) return <PageSkeleton />
@@ -168,6 +167,12 @@ export default function AuditHistoryPage() {
         title="Recorded activity"
         description={`${total} ${total === 1 ? 'event' : 'events'}${active ? ' · filtered' : ''}`}
         noPadding
+        actions={
+          <Button variant="default" size="sm" onClick={exportCsv} loading={exporting} disabled={total === 0}>
+            <Download />
+            Export CSV
+          </Button>
+        }
       >
         {/* ------------------------------------------------ filters */}
         <div className="border-b border-border bg-secondary/30 p-3">
@@ -377,7 +382,7 @@ export default function AuditHistoryPage() {
         )}
       </Section>
 
-      <AuditDetailDialog id={openId} onOpenChange={(open) => !open && setOpenId(null)} />
+      <AuditDetailDialog id={openId} service={service} onOpenChange={(open) => !open && setOpenId(null)} />
     </div>
   )
 }

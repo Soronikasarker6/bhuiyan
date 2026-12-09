@@ -310,6 +310,17 @@ export const tradersNavigation: NavItem[] = [
     group: 'Administration',
     permission: PERMISSIONS.TRADERS_SETTINGS_VIEW,
   },
+  {
+    // Bhuiyan Traders' own trail — never an Industry record. Admin-only,
+    // and refused server-side for anyone else whatever the menu shows.
+    label: 'Audit History',
+    path: '/bhuiyantraders/settings/audit-history',
+    icon: History,
+    hint: 'Who changed what, and when',
+    // No `group` of its own: it follows Settings into the same Administration
+    // heading (a `group` here would start a second one).
+    permission: PERMISSIONS.TRADERS_AUDIT_VIEW,
+  },
 ]
 
 export const tradersNavigationSegments: NavSegment[] = buildNavigationSegments(tradersNavigation)

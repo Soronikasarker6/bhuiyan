@@ -21,7 +21,7 @@ const { ledgerService } = await import('@/services/api/ledgerService')
 const { accountService } = await import('@/services/api/accountService')
 const { tradersLedgerService, tradersAccountService, fetchTradersLedgerData } = await import('@/services/api/tradersLedgerService')
 const { syncAccounts, syncTransactions } = await import('@/services/api/sync')
-const { navigation, groupContaining, navigationSegments, activePath, tradersNavigation } = await import('@/router/navigation')
+const { navigation, groupContaining, navigationSegments, activePath, tradersNavigation, tradersNavigationSegments } = await import('@/router/navigation')
 const { SHELLS } = await import('@/layouts/shell')
 
 const categories: Category[] = [
@@ -127,12 +127,21 @@ describe('navigation', () => {
 
   it("has its own seven-section sidebar, used only in Traders' frame", () => {
     expect(SHELLS.traders.title).toBe('BHUIYAN TRADERS')
-    expect(tradersNavigation.map((i) => i.label)).toEqual(['Dashboard', 'Import', 'Export', 'Customers', 'Products', 'Money Receipts', 'Cash & Bank Ledger', 'Reports', 'Settings'])
+    expect(tradersNavigation.map((i) => i.label)).toEqual(['Dashboard', 'Import', 'Export', 'Customers', 'Products', 'Money Receipts', 'Cash & Bank Ledger', 'Reports', 'Settings', 'Audit History'])
     expect(tradersNavigation.every((i) => i.path.startsWith('/bhuiyantraders'))).toBe(true)
     // Every Traders page is gated by a Traders permission, never an Industry one.
     expect(tradersNavigation.every((i) => String(i.permission).startsWith('TRADERS_'))).toBe(true)
     expect(activePath('/bhuiyantraders/export', tradersNavigation)).toBe('/bhuiyantraders/export')
     expect(activePath('/bhuiyantraders/dashboard', tradersNavigation)).toBe('/bhuiyantraders/dashboard')
+    // Traders' own Audit History, gated on its own Admin-only permission — never Industry's AUDIT_VIEW.
+    const audit = tradersNavigation.find((i) => i.label === 'Audit History')
+    expect(audit?.path).toBe('/bhuiyantraders/settings/audit-history')
+    expect(audit?.permission).toBe('TRADERS_AUDIT_VIEW')
+    // One Administration heading holding both Settings and Audit History.
+    const admin = tradersNavigationSegments.filter((s) => s.type === 'group' && s.name === 'Administration')
+    expect(admin).toHaveLength(1)
+    expect(admin[0]?.type === 'group' ? admin[0].items.map((i) => i.label) : []).toEqual(['Settings', 'Audit History'])
+    expect(activePath('/bhuiyantraders/settings/audit-history', tradersNavigation)).toBe('/bhuiyantraders/settings/audit-history')
     // Industry's frame is unchanged.
     expect(SHELLS.industry.segments).toBe(navigationSegments)
   })
