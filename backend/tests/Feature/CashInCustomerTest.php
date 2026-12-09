@@ -243,4 +243,121 @@ class CashInCustomerTest extends TestCase
         $this->assertEqualsWithDelta(60_900.0, $ledger['rows'][0]['balance'], 0.001);
         $this->assertEqualsWithDelta(60_900.0, $ledger['totals']['total_due'], 0.001);
     }
+
+    /**
+     * Correcting whose payment it was: the credit leaves the first customer's
+     * balance and lands on the second's, and the linked cash row follows it.
+     * The cash account itself does not move — it is the same money.
+     */
+    public function test_editing_a_payment_can_move_it_to_another_customer(): void
+    {
+        $wrong = $this->customerOwing(75_000);
+        $right = Customer::factory()->create(['name' => 'XYZ Stone']);
+
+        $payment = $this->postJson("/api/customers/{$wrong->id}/payments", [
+            'date' => '2026-09-10',
+            'amount' => 20_000,
+            'account_id' => $this->cash->id,
+        ])->assertSuccessful()->json();
+
+        $this->putJson("/api/customers/{$wrong->id}/payments/{$payment['id']}", [
+            'date' => '2026-09-10',
+            'amount' => 20_000,
+            'account_id' => $this->cash->id,
+            'customer_id' => $right->id,
+            'reason' => 'Recorded against the wrong customer',
+        ])->assertSuccessful();
+
+        $this->assertEqualsWithDelta(75_000.0, $this->totals($wrong)['total_due'], 0.001);
+        $this->assertEqualsWithDelta(20_000.0, $this->totals($right)['available_advance'], 0.001);
+
+        $cashRow = Transaction::where('customer_transaction_id', $payment['id'])->firstOrFail();
+        $this->assertSame($right->id, (int) $cashRow->customer_id);
+        $this->assertStringContainsString('XYZ Stone', (string) $cashRow->details);
+        $this->assertSame(1, Transaction::where('customer_transaction_id', $payment['id'])->count());
+        $this->assertEqualsWithDelta(20_000.0, (float) Transaction::where('account_id', $this->cash->id)->sum('amount'), 0.001);
+    }
+
+    /** An ordinary edit that leaves the customer alone behaves exactly as before. */
+    public function test_editing_a_payment_without_a_customer_keeps_it_where_it_was(): void
+    {
+        $customer = $this->customerOwing(75_000);
+
+        $payment = $this->postJson("/api/customers/{$customer->id}/payments", [
+            'date' => '2026-09-10',
+            'amount' => 20_000,
+            'account_id' => $this->cash->id,
+        ])->assertSuccessful()->json();
+
+        $this->putJson("/api/customers/{$customer->id}/payments/{$payment['id']}", [
+            'date' => '2026-09-11',
+            'amount' => 25_000,
+            'account_id' => $this->cash->id,
+        ])->assertSuccessful();
+
+        $this->assertEqualsWithDelta(50_000.0, $this->totals($customer)['total_due'], 0.001);
+        $this->assertSame($customer->id, (int) CustomerTransaction::findOrFail($payment['id'])->customer_id);
+    }
+
+    /**
+     * A Cash In recorded without a customer, then edited to add one: the same
+     * cash row is linked to a new payment credit, the customer's due drops,
+     * and the cash account is not counted twice.
+     */
+    public function test_editing_a_general_cash_in_can_attach_a_customer(): void
+    {
+        $customer = $this->customerOwing(75_000);
+        $other = Category::create(['name' => 'Other income', 'direction' => 'in']);
+
+        $cash = $this->postJson('/api/transactions', [
+            'date' => '2026-09-10',
+            'account_id' => $this->cash->id,
+            'direction' => 'in',
+            'category_id' => $other->id,
+            'amount' => 20_000,
+        ])->assertCreated()->json();
+
+        $this->putJson("/api/transactions/{$cash['id']}", [
+            'date' => '2026-09-10',
+            'account_id' => $this->cash->id,
+            'direction' => 'in',
+            'category_id' => $other->id,
+            'amount' => 20_000,
+            'customer_id' => $customer->id,
+            'reason' => 'Forgot to pick the customer',
+        ])->assertSuccessful();
+
+        $row = Transaction::findOrFail($cash['id']);
+        $this->assertSame($customer->id, (int) $row->customer_id);
+        $this->assertSame('Customer Payment', $row->category_name);
+        $this->assertNotNull($row->customer_transaction_id);
+        $this->assertSame(1, Transaction::count());
+        $this->assertSame(1, CustomerTransaction::where('type', 'payment')->count());
+        $this->assertEqualsWithDelta(55_000.0, $this->totals($customer)['total_due'], 0.001);
+    }
+
+    public function test_a_customer_cannot_be_attached_to_money_going_out_on_edit(): void
+    {
+        $customer = $this->customerOwing(75_000);
+        $out = Category::create(['name' => 'Office', 'direction' => 'out']);
+
+        $cash = $this->postJson('/api/transactions', [
+            'date' => '2026-09-10',
+            'account_id' => $this->cash->id,
+            'direction' => 'out',
+            'category_id' => $out->id,
+            'amount' => 500,
+        ])->assertCreated()->json();
+
+        $this->putJson("/api/transactions/{$cash['id']}", [
+            'date' => '2026-09-10',
+            'account_id' => $this->cash->id,
+            'direction' => 'out',
+            'category_id' => $out->id,
+            'amount' => 500,
+            'customer_id' => $customer->id,
+        ])->assertStatus(422);
+
+        $this->assertSame(0, CustomerTransaction::where('type', 'payment')->count());
+    }
 }

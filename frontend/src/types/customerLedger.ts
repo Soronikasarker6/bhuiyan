@@ -42,6 +42,8 @@ export interface CustomerTransaction {
   debit: number
   credit: number
   referenceSaleId?: ID
+  /** Bhuiyan Traders: set when this payment was collected with an export invoice. */
+  traderExportId?: ID
   linkedAccountId?: ID
   /** How a payment arrived — Cash, Bank Transfer, Cheque, Mobile Banking… — for the Cash In report. Purely descriptive. */
   method?: string

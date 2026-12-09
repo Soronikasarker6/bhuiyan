@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { Dialog } from '@ui5/webcomponents-react/Dialog'
 import { Bar } from '@ui5/webcomponents-react/Bar'
-import type { Account, CustomerTransaction } from '@/types'
+import type { Account, Customer, CustomerTransaction } from '@/types'
 import { Field } from '@/components/Field'
 import { Button } from '@/components/ui/button'
 import { Input, Textarea } from '@/components/ui/input'
@@ -13,10 +13,12 @@ import { DatePicker } from '@/components/ui/date-picker'
 import { todayISO } from '@/utils/format'
 import { PAYMENT_METHODS } from '@/constants/paymentMethods'
 import type { PaymentUpdateInput } from '@/hooks/useAppData'
+import { customerDisplayLabel } from '@/utils/customerLedger'
 
 const NONE = '__none__'
 
 const schema = z.object({
+  customerId: z.string().min(1, 'Choose a customer.'),
   date: z.string().min(1, 'Pick the date.'),
   amount: z.coerce.number({ invalid_type_error: 'Enter an amount.' }).positive('Amount must be more than zero.'),
   method: z.string().optional(),
@@ -29,21 +31,24 @@ type FormValues = z.input<typeof schema>
 /**
  * Editing a Cash In already recorded (§9).
  *
- * The customer it belongs to is fixed — shown as a label, never a field —
- * because changing whose payment this is would mean unwinding a credit from
- * one customer's balance and applying it to another's, which is really two
- * separate corrections wearing one form. Everything else about the event
- * (when, how much, how, where it landed) can change here.
+ * Every part of the event can change here — when, how much, how, where it
+ * landed, and whose payment it is. Changing the customer moves the credit off
+ * one customer's balance and onto the other's (balances are worked out from
+ * these rows). A payment collected with an invoice stays with that invoice's
+ * customer: the field is locked, and the server refuses it regardless.
  */
 export function EditPaymentDialog({
   row,
   accounts,
+  customers,
   onOpenChange,
   onSubmit,
 }: {
   /** Widened from CustomerLedgerRow: this dialog never reads a running balance, and the Cash & Bank register has no balance to give it. */
   row: (CustomerTransaction & { customerName?: string }) | null
   accounts: Account[]
+  /** The customers a payment can be moved to — the same business's own list. */
+  customers: Customer[]
   onOpenChange: (open: boolean) => void
   onSubmit: (values: PaymentUpdateInput) => void | Promise<void>
 }) {
@@ -56,13 +61,14 @@ export function EditPaymentDialog({
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { date: todayISO(), amount: '' as unknown as number, method: PAYMENT_METHODS[0], accountId: NONE },
+    defaultValues: { customerId: '', date: todayISO(), amount: '' as unknown as number, method: PAYMENT_METHODS[0], accountId: NONE },
   })
 
   // Re-seed the form every time a different row is opened for editing.
   useEffect(() => {
     if (row) {
       reset({
+        customerId: row.customerId,
         date: row.date,
         amount: row.credit,
         method: row.method ?? PAYMENT_METHODS[0],
@@ -74,6 +80,8 @@ export function EditPaymentDialog({
 
   const submit = handleSubmit(async (values) => {
     await onSubmit({
+      // Only sent when it actually changes, so an ordinary edit looks exactly as before.
+      customerId: row && values.customerId !== row.customerId ? values.customerId : undefined,
       date: values.date,
       amount: Number(values.amount),
       method: values.method,
@@ -81,6 +89,8 @@ export function EditPaymentDialog({
       reason: values.reason?.trim() || undefined,
     })
   })
+
+  const customerLocked = Boolean(row?.referenceSaleId || row?.traderExportId)
 
   return (
     <Dialog
@@ -105,11 +115,34 @@ export function EditPaymentDialog({
     >
       {row && (
         <form onSubmit={submit} noValidate className="min-w-[20rem] space-y-4 p-1">
-          {row.customerName && (
-            <p className="text-[0.8125rem] text-muted-foreground">
-              Payment from <span className="font-medium text-foreground">{row.customerName}</span>
-            </p>
-          )}
+          <Field
+            required
+            label="Customer"
+            error={errors.customerId?.message}
+            htmlFor="edit-pay-customer"
+            hint={
+              customerLocked
+                ? 'Collected with an invoice — change the customer on the invoice instead.'
+                : watch('customerId') !== row.customerId
+                  ? 'The amount moves off the previous customer’s balance and onto this one.'
+                  : undefined
+            }
+          >
+            <Select value={watch('customerId')} onValueChange={(v) => setValue('customerId', v, { shouldDirty: true })} disabled={customerLocked}>
+              <SelectTrigger id="edit-pay-customer">
+                <SelectValue placeholder="Choose a customer" />
+              </SelectTrigger>
+              <SelectContent>
+                {customers
+                  .filter((c) => c.active !== false || c.id === row.customerId)
+                  .map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {customerDisplayLabel(c)}
+                    </SelectItem>
+                  ))}
+              </SelectContent>
+            </Select>
+          </Field>
 
           <Field label="Date" error={errors.date?.message} htmlFor="edit-pay-date">
             <DatePicker id="edit-pay-date" max={todayISO()} value={watch('date')} onChange={(v) => setValue('date', v)} />

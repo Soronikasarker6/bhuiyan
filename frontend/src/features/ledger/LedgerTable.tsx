@@ -475,6 +475,7 @@ export function LedgerTable({
           row={editing}
           accounts={accounts}
           categories={categories}
+          customers={customers}
           transactions={transactions}
           onOpenChange={(open) => !open && setEditing(null)}
           onSubmit={async (values) => {

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Category;
 use App\Models\Customer;
 use App\Models\CustomerTransaction;
 use App\Models\Transaction;
@@ -292,6 +293,56 @@ class CustomerLedgerService
     }
 
     /**
+     * A Cash In first recorded without a customer, now put against one.
+     *
+     * The cash row already exists and stays exactly where it is (same
+     * reference, account and amount) — only the missing receivables half is
+     * written: a payment credit on the customer, linked to this row, the same
+     * pair `recordPayment` writes in one go. So the customer's balance drops
+     * and the cash account does not move a second time.
+     */
+    public function attachCustomerToCash(Transaction $cash, int $customerId, ?string $reason = null): CustomerTransaction
+    {
+        return DB::transaction(function () use ($cash, $customerId, $reason) {
+            $customer = Customer::findOrFail($customerId);
+            $reference = $this->nextReference('payment');
+
+            $transaction = CustomerTransaction::create([
+                'customer_id' => $customer->id,
+                'date' => $cash->date,
+                'type' => 'payment',
+                'reference' => $reference,
+                'description' => 'Payment received',
+                'debit' => 0,
+                'credit' => $cash->amount,
+                'method' => null,
+                'linked_account_id' => $cash->account_id,
+            ]);
+
+            // Filed exactly like a payment recorded with its customer from the
+            // start, so category totals in the reports count it in one place.
+            $paymentCategory = Category::where('name', 'Customer Payment')->where('direction', 'in')->first();
+
+            $cash->update([
+                'customer_id' => $customer->id,
+                'customer_transaction_id' => $transaction->id,
+                'category_id' => $paymentCategory?->id,
+                'category_name' => 'Customer Payment',
+            ]);
+
+            $this->audit->record(AuditEntity::CUSTOMER_PAYMENT, $transaction->id, AuditAction::CREATE, [
+                'record' => $reference,
+                'after' => $this->audit->snapshot($transaction),
+                'reason' => $reason,
+                'metadata' => $this->paymentMetadata($customer, $cash),
+                'summary' => sprintf('Attached %s to %s', $this->money((float) $cash->amount), $customer->name),
+            ]);
+
+            return $transaction->fresh();
+        });
+    }
+
+    /**
      * Edit a payment already recorded. The customer it belongs to never
      * changes here — only when, how much, how, and whether it is deposited —
      * so this only ever touches the one receivables row plus, if present, the
@@ -303,12 +354,23 @@ class CustomerLedgerService
         return DB::transaction(function () use ($transaction, $payload, $reason) {
             $before = $this->audit->snapshot($transaction);
 
+            // Moving the payment to another customer: their balances are
+            // worked out from these rows, so the credit simply follows the row
+            // — off the old customer's balance, onto the new one's.
+            $customerChanged = ! empty($payload['customer_id'])
+                && (int) $payload['customer_id'] !== (int) $transaction->customer_id;
+            $oldCustomerName = $transaction->customer?->name;
+
             $transaction->update([
                 'date' => $payload['date'],
                 'credit' => $payload['amount'],
                 'method' => $payload['method'] ?? null,
                 'linked_account_id' => $payload['account_id'] ?? null,
-            ]);
+            ] + ($customerChanged ? ['customer_id' => $payload['customer_id']] : []));
+
+            if ($customerChanged) {
+                $transaction->load('customer');
+            }
 
             $cash = $transaction->cashTransaction;
 
@@ -318,7 +380,13 @@ class CustomerLedgerService
                         'date' => $payload['date'],
                         'account_id' => $payload['account_id'],
                         'amount' => $payload['amount'],
-                    ]);
+                    ] + ($customerChanged ? [
+                        'customer_id' => $transaction->customer_id,
+                        // Keep the row's own wording; only the customer's name changes.
+                        'details' => $oldCustomerName
+                            ? str_replace($oldCustomerName, $transaction->customer->name, (string) $cash->details)
+                            : $cash->details,
+                    ] : []));
                 } else {
                     Transaction::create([
                         'date' => $payload['date'],

@@ -109,6 +109,8 @@ export interface PaymentUpdateInput {
   amount: number
   method?: string
   accountId?: ID
+  /** Moves the payment to another customer — the credit leaves one balance and lands on the other. */
+  customerId?: ID
   /**
    * Why the correction was made. Recorded on the audit event only — it never
    * goes onto the ledger row itself, so the register stays clean (§15).
@@ -129,6 +131,8 @@ export interface TransactionUpdateInput {
   /** The category *name*, matching how `Transaction.category` is stored on the frontend. */
   category: string
   amount: number
+  /** Optional: a Cash In recorded without a customer, now put against one. */
+  customerId?: ID
   reason?: string
 }
 
@@ -637,9 +641,10 @@ function useLocalAppData(): AppDataValue {
 
       const customerTransactions = current.customerTransactions.map((t) =>
         t.id === transactionId
-          ? { ...t, date: input.date, credit: input.amount, method: input.method, linkedAccountId: input.accountId }
+          ? { ...t, date: input.date, credit: input.amount, method: input.method, linkedAccountId: input.accountId, customerId: input.customerId ?? t.customerId }
           : t,
       )
+      const customerId = input.customerId ?? existing.customerId
 
       // The linked Cash & Bank row, if any, is the other leg of this same
       // payment — added, updated or removed to match, never left stale or
@@ -651,7 +656,7 @@ function useLocalAppData(): AppDataValue {
         transactions = existingCash
           ? current.transactions.map((t) =>
               t.id === existingCash.id
-                ? { ...t, date: input.date, amount: input.amount, accountId: input.accountId! }
+                ? { ...t, date: input.date, amount: input.amount, accountId: input.accountId!, customerId }
                 : t,
             )
           : [
@@ -663,7 +668,7 @@ function useLocalAppData(): AppDataValue {
                 direction: 'in' as const,
                 category: 'Customer Payment',
                 amount: input.amount,
-                customerId: existing.customerId,
+                customerId,
                 customerTransactionId: transactionId,
                 createdAt: now(),
               },
@@ -738,9 +743,37 @@ function useLocalAppData(): AppDataValue {
               : t,
           ),
         )
+
+        // A Cash In recorded without a customer, now put against one: the
+        // missing payment credit is written and linked to this same row.
+        if (input.customerId && input.direction === 'in' && !existing.customerId) {
+          const latest = dataRef.current
+          const reference = nextReferenceLocal('PAY', latest.customerTransactions)
+          const paymentId = uid()
+          updateMany({
+            customerTransactions: [
+              {
+                id: paymentId,
+                customerId: input.customerId,
+                date: input.date,
+                type: 'payment' as const,
+                reference,
+                description: `Payment received — ${reference}`,
+                debit: 0,
+                credit: input.amount,
+                linkedAccountId: input.accountId,
+                createdAt: now(),
+              },
+              ...latest.customerTransactions,
+            ],
+            transactions: latest.transactions.map((t) =>
+              t.id === id ? { ...t, customerId: input.customerId, customerTransactionId: paymentId, category: 'Customer Payment' } : t,
+            ),
+          })
+        }
       }
     },
-    [update],
+    [update, updateMany],
   )
 
   const voidTransaction = useCallback(
@@ -1124,6 +1157,7 @@ function useApiAppData(): AppDataValue {
             direction: input.direction,
             categoryId: category.id,
             amount: input.amount,
+            customerId: input.customerId,
             reason: input.reason,
             expectedUpdatedAt: existing.updatedAt,
           })

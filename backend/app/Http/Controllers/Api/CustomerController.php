@@ -177,9 +177,16 @@ class CustomerController extends Controller
             'amount' => ['required', 'numeric', 'gt:0'],
             'method' => ['nullable', 'string', 'max:40'],
             'account_id' => ['nullable', CompanyRules::account()],
+            // Optional: moves the payment to another customer of the same business.
+            'customer_id' => ['nullable', CompanyRules::exists('customers')],
             'reason' => ['nullable', 'string', 'max:255'],
             'expected_updated_at' => ['nullable', 'string'],
         ]);
+
+        // A payment collected with an invoice belongs to that invoice's customer.
+        if (! empty($data['customer_id']) && (int) $data['customer_id'] !== (int) $transaction->customer_id && $transaction->trader_export_id) {
+            return response()->json(['message' => 'This payment was collected with an invoice — change the customer on the invoice instead.'], 422);
+        }
 
         if ($stale = StaleWrite::check($transaction, $data['expected_updated_at'] ?? null)) {
             return $stale;

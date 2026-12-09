@@ -219,12 +219,13 @@ export const tradersService = {
   updatePayment: (
     customerId: ID,
     transactionId: ID,
-    input: { date: string; amount: number; accountId?: ID; method?: string; reason?: string; expectedUpdatedAt?: string },
+    input: { date: string; amount: number; accountId?: ID; customerId?: ID; method?: string; reason?: string; expectedUpdatedAt?: string },
   ) =>
     http.put(`/traders/customers/${customerId}/payments/${transactionId}`, {
       date: input.date,
       amount: input.amount,
       account_id: input.accountId,
+      customer_id: input.customerId,
       method: input.method,
       reason: input.reason,
       expected_updated_at: input.expectedUpdatedAt,

@@ -29,6 +29,8 @@ export interface TransferInput {
  * authenticated session and nothing here could override it (§5).
  */
 export interface TransactionEditInput extends TransactionInput {
+  /** Optional: a Cash In recorded without a customer, now put against one. */
+  customerId?: ID
   reason?: string
   expectedUpdatedAt?: string
 }
@@ -75,6 +77,7 @@ export function createLedgerService(base = '') {
         direction: data.direction,
         category_id: data.categoryId,
         amount: data.amount,
+        customer_id: data.customerId,
         reason: data.reason,
         expected_updated_at: data.expectedUpdatedAt,
       })

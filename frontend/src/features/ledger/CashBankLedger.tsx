@@ -513,6 +513,7 @@ export function CashBankLedger({
       <EditPaymentDialog
         row={editingPayment}
         accounts={data.accounts}
+        customers={data.customers}
         onOpenChange={(open) => !open && setEditingPayment(null)}
         onSubmit={savePaymentEdit}
       />

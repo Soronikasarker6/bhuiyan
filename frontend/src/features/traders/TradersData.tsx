@@ -140,6 +140,7 @@ export function useTradersLedgerSource(): LedgerSource & { updateAccounts: (next
             direction: input.direction,
             categoryId: category.id,
             amount: input.amount,
+            customerId: input.customerId,
             reason: input.reason,
             expectedUpdatedAt: existing.updatedAt,
           })

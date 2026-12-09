@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { Dialog } from '@ui5/webcomponents-react/Dialog'
 import { Bar } from '@ui5/webcomponents-react/Bar'
 import { ArrowRightLeft, Link2 } from 'lucide-react'
-import type { Account, Category, LedgerRow } from '@/types'
+import type { Account, Category, Customer, LedgerRow } from '@/types'
 import { Field } from '@/components/Field'
 import { Button } from '@/components/ui/button'
 import { Input, Textarea } from '@/components/ui/input'
@@ -14,6 +14,7 @@ import { DatePicker } from '@/components/ui/date-picker'
 import { todayISO } from '@/utils/format'
 import { transferCategory } from '@/utils/ledger'
 import type { TransactionUpdateInput, TransferUpdateInput } from '@/hooks/useAppData'
+import { customerDisplayLabel } from '@/utils/customerLedger'
 
 /**
  * Editing a Cash & Bank entry already recorded (§13).
@@ -30,12 +31,16 @@ import type { TransactionUpdateInput, TransferUpdateInput } from '@/hooks/useApp
  * much was moved (§17).
  */
 
+const NO_CUSTOMER = '__none__'
+
 const entrySchema = z.object({
   date: z.string().min(1, 'Pick the date.'),
   details: z.string().max(200).optional(),
   accountId: z.string().min(1, 'Which account was this?'),
   direction: z.enum(['in', 'out']),
   category: z.string().min(1, 'Choose a category.'),
+  /** Optional: put a Cash In recorded without a customer against one. */
+  customerId: z.string().optional(),
   amount: z.coerce
     .number({ invalid_type_error: 'Enter an amount.' })
     .positive('The amount must be more than zero.')
@@ -66,6 +71,7 @@ export function EditTransactionDialog({
   row,
   accounts,
   categories,
+  customers = [],
   transactions,
   onOpenChange,
   onSubmit,
@@ -74,6 +80,8 @@ export function EditTransactionDialog({
   row: LedgerRow | null
   accounts: Account[]
   categories: Category[]
+  /** Customers a Cash In without one can be put against — the same business's own list. */
+  customers?: Customer[]
   /** Needed only to find a transfer's other leg, so the From/To fields start correct. */
   transactions: Array<{ id: string; transferId?: string; direction: 'in' | 'out'; accountId: string }>
   onOpenChange: (open: boolean) => void
@@ -94,6 +102,7 @@ export function EditTransactionDialog({
       row={row}
       accounts={accounts}
       categories={categories}
+      customers={customers}
       onOpenChange={onOpenChange}
       onSubmit={onSubmit}
     />
@@ -104,12 +113,14 @@ function EntryForm({
   row,
   accounts,
   categories,
+  customers,
   onOpenChange,
   onSubmit,
 }: {
   row: LedgerRow | null
   accounts: Account[]
   categories: Category[]
+  customers: Customer[]
   onOpenChange: (open: boolean) => void
   onSubmit: (values: TransactionUpdateInput) => void | Promise<void>
 }) {
@@ -135,12 +146,16 @@ function EntryForm({
         direction: row.direction,
         category: row.category,
         amount: row.amount,
+        customerId: NO_CUSTOMER,
         reason: '',
       })
     }
   }, [row, reset])
 
   const direction = watch('direction')
+  // Only a plain entry with no customer yet can take one here — a customer
+  // payment is edited in its own dialog, and money going out has no customer.
+  const canAttachCustomer = Boolean(row && !row.customerId) && direction === 'in' && customers.length > 0
   // Only categories valid for the direction currently chosen — the backend
   // rejects a mismatch, so offering one would only produce an error later.
   const available = categories.filter((c) => c.direction === direction)
@@ -153,6 +168,7 @@ function EntryForm({
       direction: values.direction,
       category: values.category,
       amount: Number(values.amount),
+      customerId: canAttachCustomer && values.customerId && values.customerId !== NO_CUSTOMER ? values.customerId : undefined,
       reason: values.reason?.trim() || undefined,
     })
   })
@@ -242,6 +258,34 @@ function EntryForm({
           <Field label="Amount (৳)" error={errors.amount?.message} htmlFor="edit-tx-amount">
             <Input id="edit-tx-amount" type="number" min={0} step="1" inputMode="numeric" {...register('amount')} />
           </Field>
+
+          {canAttachCustomer && (
+            <Field
+              label="Customer (optional)"
+              htmlFor="edit-tx-customer"
+              hint={
+                watch('customerId') && watch('customerId') !== NO_CUSTOMER
+                  ? 'Saved as this customer’s payment, filed under Customer Payment — their due goes down by this amount.'
+                  : 'Forgot the customer when recording? Pick them here.'
+              }
+            >
+              <Select value={watch('customerId') ?? NO_CUSTOMER} onValueChange={(v) => setValue('customerId', v)}>
+                <SelectTrigger id="edit-tx-customer">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NO_CUSTOMER}>No customer</SelectItem>
+                  {customers
+                    .filter((c) => c.active !== false)
+                    .map((c) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {customerDisplayLabel(c)}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            </Field>
+          )}
 
           <Field label="Details" error={errors.details?.message} htmlFor="edit-tx-details">
             <Input id="edit-tx-details" {...register('details')} placeholder="What was this for?" />

@@ -191,6 +191,7 @@ export default function PaymentsPage() {
       <EditPaymentDialog
         row={editing}
         accounts={data.accounts}
+        customers={data.customers}
         onOpenChange={(open) => !open && setEditing(null)}
         onSubmit={saveEdit}
       />

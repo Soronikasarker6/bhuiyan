@@ -11,6 +11,7 @@ use App\Services\LedgerService;
 use App\Support\CompanyRules;
 use App\Support\StaleWrite;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class TransactionController extends Controller
 {
@@ -122,9 +123,16 @@ class TransactionController extends Controller
             'direction' => ['required', 'in:in,out'],
             'category_id' => ['required', CompanyRules::exists('categories')],
             'amount' => ['required', 'numeric', 'gt:0'],
+            // Optional: a Cash In recorded without a customer, now put against one.
+            'customer_id' => ['nullable', CompanyRules::exists('customers')],
             'reason' => ['nullable', 'string', 'max:255'],
             'expected_updated_at' => ['nullable', 'string'],
         ]);
+
+        $attachCustomer = ! $isTransfer && ! empty($data['customer_id']);
+        if ($attachCustomer && $data['direction'] !== 'in') {
+            return response()->json(['message' => 'A customer can only be attached to money coming in.'], 422);
+        }
 
         if ($stale = StaleWrite::check($transaction, $data['expected_updated_at'] ?? null)) {
             return $stale;
@@ -137,9 +145,19 @@ class TransactionController extends Controller
                 return response()->json(['out' => $out, 'in' => $in]);
             }
 
-            return response()->json(
-                $this->ledger->updateTransaction($transaction, $data, $data['reason'] ?? null)
-            );
+            if (! $attachCustomer) {
+                return response()->json(
+                    $this->ledger->updateTransaction($transaction, $data, $data['reason'] ?? null)
+                );
+            }
+
+            // Both halves or neither: the edit, then the customer payment linked to this same row.
+            return response()->json(DB::transaction(function () use ($transaction, $data) {
+                $updated = $this->ledger->updateTransaction($transaction, $data, $data['reason'] ?? null);
+                $this->customerLedger->attachCustomerToCash($updated, (int) $data['customer_id'], $data['reason'] ?? null);
+
+                return $updated->fresh();
+            }));
         } catch (BusinessRuleException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }

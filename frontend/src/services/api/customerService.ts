@@ -20,6 +20,8 @@ export interface PaymentInput {
   description?: string
   /** The correction's own explanation — kept on the audit event, never on the ledger row. */
   reason?: string
+  /** Editing only: moves the payment to another customer of the same business. */
+  customerId?: string
   /** The row's `updatedAt` when the form was opened, so a stale save is refused rather than silently winning (§28). */
   expectedUpdatedAt?: string
 }
@@ -78,6 +80,7 @@ export const customerService = {
         amount: data.amount,
         method: data.method,
         account_id: data.accountId,
+        customer_id: data.customerId,
         reason: data.reason,
         expected_updated_at: data.expectedUpdatedAt,
       }),
