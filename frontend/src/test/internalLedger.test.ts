@@ -126,7 +126,7 @@ describe('Customer Ledger (Private) navigation', () => {
     const customers = navigationSegments.find((s) => s.type === 'group' && s.name === 'Customers')
     const labels = customers && customers.type === 'group' ? customers.items.map((i) => i.label) : []
 
-    expect(labels).toEqual(['Customers', 'Customer Ledger', 'Customer Ledger (Private)', 'Cash In'])
+    expect(labels).toEqual(['Customers', 'Customer Ledger', 'Customer Ledger (Private)', 'Cash In', 'Money Receipts'])
   })
 
   it('is gated on the Admin-only permission, never on one a Manager holds', () => {

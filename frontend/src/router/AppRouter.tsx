@@ -39,6 +39,7 @@ const CustomersPage = lazy(() => import('@/pages/CustomersPage'))
 const CustomerDetailPage = lazy(() => import('@/pages/CustomerDetailPage'))
 const CustomerLedgerPage = lazy(() => import('@/pages/CustomerLedgerPage'))
 const PaymentsPage = lazy(() => import('@/pages/PaymentsPage'))
+const MoneyReceiptsPage = lazy(() => import('@/pages/MoneyReceiptsPage'))
 const ProductsPage = lazy(() => import('@/pages/ProductsPage'))
 const ProfitPage = lazy(() => import('@/pages/ProfitPage'))
 const LedgerPage = lazy(() => import('@/pages/LedgerPage'))
@@ -142,6 +143,7 @@ export function AppRouter() {
       <Route path="/customers/:id" element={<Page permission={PERMISSIONS.CUSTOMERS_VIEW}><CustomerDetailPage /></Page>} />
       <Route path="/customer-ledger" element={<Page permission={PERMISSIONS.CUSTOMER_LEDGER_VIEW}><CustomerLedgerPage /></Page>} />
       <Route path="/payments" element={<Page permission={PERMISSIONS.CASH_IN_VIEW}><PaymentsPage /></Page>} />
+      <Route path="/receipts" element={<Page permission={PERMISSIONS.RECEIPTS_VIEW}><MoneyReceiptsPage /></Page>} />
       <Route path="/products" element={<Page permission={PERMISSIONS.RAW_MATERIAL_VIEW}><ProductsPage /></Page>} />
       <Route path="/pnl" element={<Page permission={PERMISSIONS.PROFIT_VIEW}><ProfitPage /></Page>} />
       <Route path="/ledger" element={<Page permission={PERMISSIONS.LEDGER_VIEW}><LedgerPage /></Page>} />

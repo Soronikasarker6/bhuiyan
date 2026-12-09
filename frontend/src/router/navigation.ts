@@ -107,6 +107,13 @@ export const navigation: NavItem[] = [
     permission: PERMISSIONS.CASH_IN_VIEW,
   },
   {
+    label: 'Money Receipts',
+    path: '/receipts',
+    icon: ReceiptText,
+    hint: 'Money received, posted to Cash/Bank later',
+    permission: PERMISSIONS.RECEIPTS_VIEW,
+  },
+  {
     label: 'Profit & Loss',
     path: '/pnl',
     icon: TrendingUp,

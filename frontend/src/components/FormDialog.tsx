@@ -1,6 +1,4 @@
-import { useState, type ReactNode } from 'react'
-import { Dialog } from '@ui5/webcomponents-react/Dialog'
-import { Bar } from '@ui5/webcomponents-react/Bar'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { cn } from '@/utils/cn'
@@ -29,6 +27,8 @@ export function FormDialog({
   onDiscard,
   discardTitle = 'Discard this entry?',
   size = 'lg',
+  showCancel = false,
+  editKey,
   children,
 }: {
   open: boolean
@@ -47,6 +47,10 @@ export function FormDialog({
   onDiscard?: () => void
   discardTitle?: string
   size?: 'md' | 'lg' | 'xl'
+  /** Always show Cancel (e.g. while editing an existing record). */
+  showCancel?: boolean
+  /** Changes when a record is loaded for editing; the card scrolls into view. */
+  editKey?: string | null
   children: ReactNode
 }) {
   const [confirmDiscard, setConfirmDiscard] = useState(false)
@@ -59,40 +63,36 @@ export function FormDialog({
 
   const width = size === 'md' ? 'max-w-xl' : size === 'xl' ? 'max-w-5xl' : 'max-w-3xl'
 
+  // Shown inline at the top of the page (not as a modal). `open` is ignored: the form is always on the page.
+  void open
+  void width
+  // Editing loads into this card, so bring it into view when the title changes.
+  const ref = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (editKey) ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editKey])
+
   return (
     <>
-      <Dialog
-        open={open}
-        headerText={title}
-        onBeforeClose={(e) => {
-          // Escape goes through the same guard as Cancel; a programmatic close (open → false) is let through.
-          if (!e.detail.escPressed) return
-          e.preventDefault()
-          requestClose()
-        }}
-        className={cn('w-[calc(100vw-2rem)]', width)}
-        footer={
-          <Bar
-            design="Footer"
-            endContent={
-              <>
-                <Button variant="ghost" onClick={requestClose} disabled={busy}>
-                  Cancel
-                </Button>
-                <Button variant={submitVariant} loading={busy} disabled={submitDisabled} onClick={onSubmit}>
-                  {submitIcon}
-                  {submitLabel}
-                </Button>
-              </>
-            }
-          />
-        }
-      >
-        <div className={cn(styles.body, 'p-1')}>
-          {description && <p className={styles.intro}>{description}</p>}
-          {children}
-        </div>
-      </Dialog>
+      <section ref={ref} className="mb-4 scroll-mt-4 rounded-xl border border-border bg-card shadow-card">
+        <header className="border-b border-border px-4 py-3">
+          <h2 className="text-[0.9375rem] font-semibold leading-tight tracking-tight">{title}</h2>
+          {description && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
+        </header>
+        <div className={cn(styles.body, 'p-4')}>{children}</div>
+        <footer className="flex justify-end gap-2 border-t border-border px-4 py-3">
+          {(dirty || showCancel) && (
+            <Button variant="ghost" onClick={requestClose} disabled={busy}>
+              Cancel
+            </Button>
+          )}
+          <Button variant={submitVariant} loading={busy} disabled={submitDisabled} onClick={onSubmit}>
+            {submitIcon}
+            {submitLabel}
+          </Button>
+        </footer>
+      </section>
       <ConfirmDialog
         open={confirmDiscard}
         onOpenChange={setConfirmDiscard}

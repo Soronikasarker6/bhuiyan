@@ -122,7 +122,7 @@ return new class extends Migration
         ]);
 
         // ---- settings
-        foreach (['feet_per_ton' => '25', 'invoice_prefix' => 'TRD', 'default_unit' => 'ton', 'pdf_footer_note' => ''] as $key => $value) {
+        foreach (['feet_per_ton' => '25', 'invoice_prefix' => 'TRD', 'default_unit' => 'feet', 'pdf_footer_note' => ''] as $key => $value) {
             DB::table('company_settings')->insert(['company' => 'traders', 'key' => $key, 'value' => $value, 'created_at' => $now, 'updated_at' => $now]);
         }
 

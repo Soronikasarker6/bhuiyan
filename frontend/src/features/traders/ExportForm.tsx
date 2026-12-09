@@ -1,8 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Plus, Save, Trash2 } from 'lucide-react'
-import { Dialog } from '@ui5/webcomponents-react/Dialog'
-import { Bar } from '@ui5/webcomponents-react/Bar'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Field } from '@/components/Field'
 import { Button } from '@/components/ui/button'
@@ -163,35 +161,20 @@ export function ExportForm({
     onCancelEdit()
   }
 
+  void open
+  // The form sits on the page; loading a record for editing brings it into view.
+  const cardRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (editing) cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [editing])
+
   return (
     <>
-    <Dialog
-      open={open}
-      headerText={editing ? `Correct invoice ${editing.invoiceNo}` : `New export — ${invoiceNo}`}
-      onBeforeClose={(e) => {
-        // Escape goes through the same guard as Cancel; a programmatic close (open → false) is let through.
-        if (!e.detail.escPressed) return
-        e.preventDefault()
-        requestClose()
-      }}
-      className="w-[calc(100vw-2rem)] max-w-4xl"
-      footer={
-        <Bar
-          design="Footer"
-          endContent={
-            <>
-              <Button variant="ghost" onClick={requestClose} disabled={busy}>
-                Cancel
-              </Button>
-              <Button loading={busy} onClick={submit}>
-                <Save />
-                {editing ? 'Save correction' : `Record export — ${formatCurrency(total)}`}
-              </Button>
-            </>
-          }
-        />
-      }
-    >
+    <section ref={cardRef} className="scroll-mt-4 rounded-xl border border-border bg-card shadow-card">
+      <header className="border-b border-border px-4 py-3">
+        <h2 className="text-[0.9375rem] font-semibold leading-tight tracking-tight">{editing ? `Correct invoice ${editing.invoiceNo}` : `New export — ${invoiceNo}`}</h2>
+      </header>
+      <div className="p-4">
       <p className="mb-5 px-1 text-sm text-muted-foreground">Each line is priced in its own unit, TON or Feet. The invoice adds to the customer's due.</p>
       <form onSubmit={submit} noValidate className="space-y-5 p-1">
         <section className={styles.formSection} aria-labelledby="exp-sec-sale">
@@ -352,10 +335,22 @@ export function ExportForm({
           )}
         </section>
 
-        {/* Enter in a field still submits; the visible button lives in the footer. */}
+        {/* Enter in a field still submits; the visible button is below. */}
         <button type="submit" hidden />
       </form>
-    </Dialog>
+      </div>
+      <footer className="flex justify-end gap-2 border-t border-border px-4 py-3">
+              {(editing || dirty) && (
+<Button variant="ghost" onClick={requestClose} disabled={busy}>
+                Cancel
+              </Button>
+)}
+              <Button loading={busy} onClick={submit}>
+                <Save />
+                {editing ? 'Save correction' : `Record export — ${formatCurrency(total)}`}
+              </Button>
+      </footer>
+    </section>
     <ConfirmDialog
       open={confirmDiscard}
       onOpenChange={setConfirmDiscard}

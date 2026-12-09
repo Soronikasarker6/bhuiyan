@@ -18,7 +18,7 @@ import { tradersService, type TradersData } from '@/services/api/tradersService'
 
 const EMPTY: TradersData = {
   profile: { name: 'BHUIYAN TRADERS', tagline: '', ownerName: '', designation: '', phone: '', email: '', address: '', website: '', logoUrl: null },
-  settings: { feetPerTon: 25, invoicePrefix: 'TRD', defaultUnit: 'ton', pdfFooterNote: '' },
+  settings: { feetPerTon: 25, invoicePrefix: 'TRD', defaultUnit: 'feet', pdfFooterNote: '' },
   accounts: [],
   categories: [],
   transactions: [],

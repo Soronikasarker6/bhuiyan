@@ -136,4 +136,22 @@ class TradersAccountsTest extends TestCase
         $this->putJson("/api/roles/{$id}", ['name' => 'Cashier', 'permissions' => []])->assertNotFound();
         $this->postJson('/api/users', ['name' => 'D', 'email' => 'd@example.com', 'password' => 'password1', 'password_confirmation' => 'password1', 'roles' => ['Cashier']])->assertStatus(422);
     }
+
+    public function test_industry_roles_tab_never_changes_traders_permissions(): void
+    {
+        Sanctum::actingAs($this->user('industry', 'Admin', 'ind@example.com'), [], 'sanctum');
+
+        // Shared role edited from Industry: its Industry set is replaced, its TRADERS_* set is untouched.
+        $staff = \Spatie\Permission\Models\Role::findByName('Staff', 'api');
+        $tradersPerms = $staff->permissions->pluck('name')->filter(fn ($p) => str_starts_with($p, 'TRADERS_'))->sort()->values()->all();
+        $this->assertNotEmpty($tradersPerms);
+        $this->putJson("/api/roles/{$staff->id}", ['name' => 'Staff', 'permissions' => ['SALES_VIEW', 'TRADERS_AUDIT_VIEW']])->assertOk();
+        $after = $staff->fresh('permissions')->permissions->pluck('name');
+        $this->assertSame(['SALES_VIEW'], $after->reject(fn ($p) => str_starts_with($p, 'TRADERS_'))->values()->all());
+        $this->assertSame($tradersPerms, $after->filter(fn ($p) => str_starts_with($p, 'TRADERS_'))->sort()->values()->all());
+
+        // A role created in Industry never gets Traders permissions.
+        $this->postJson('/api/roles', ['name' => 'Clerk', 'permissions' => ['SALES_VIEW', 'TRADERS_LEDGER_VIEW']])
+            ->assertCreated()->assertJsonPath('permissions', ['SALES_VIEW']);
+    }
 }

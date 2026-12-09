@@ -118,6 +118,15 @@ Route::middleware(['auth:sanctum', 'company:industry', 'account'])->group(functi
     Route::delete('customers/{customer}/payments/{transaction}', [CustomerController::class, 'destroyPayment'])
         ->middleware('permission:'.P::CASH_IN_DELETE);
 
+    // Money Receipts (Industry's books): credit the customer now, reach Cash & Bank only when posted.
+    Route::get('money-receipts', [TraderMoneyReceiptController::class, 'index'])->middleware('permission:'.P::RECEIPTS_VIEW);
+    Route::get('money-receipts/next-no', [TraderMoneyReceiptController::class, 'nextNo'])->middleware('permission:'.P::RECEIPTS_CREATE);
+    Route::post('money-receipts', [TraderMoneyReceiptController::class, 'store'])->middleware('permission:'.P::RECEIPTS_CREATE);
+    Route::put('money-receipts/{receipt}', [TraderMoneyReceiptController::class, 'update'])->middleware('permission:'.P::RECEIPTS_EDIT);
+    Route::post('money-receipts/{receipt}/post', [TraderMoneyReceiptController::class, 'post'])->middleware('permission:'.P::RECEIPTS_EDIT);
+    Route::post('money-receipts/{receipt}/cancel', [TraderMoneyReceiptController::class, 'cancel'])->middleware('permission:'.P::RECEIPTS_DELETE);
+    Route::post('money-receipts/{receipt}/bounce', [TraderMoneyReceiptController::class, 'bounce'])->middleware('permission:'.P::RECEIPTS_DELETE);
+
     // ------------------------------------- Customer Ledger (Private)
     //
     // The owner's own bookkeeping — Admin only, enforced here rather than

@@ -76,6 +76,12 @@ class Permissions
     public const CASH_IN_EDIT = 'CASH_IN_EDIT';
     public const CASH_IN_DELETE = 'CASH_IN_DELETE';
 
+    /** Industry Money Receipts: view the register; create; edit a pending one and post it to Cash/Bank; cancel / mark a cheque bounced. */
+    public const RECEIPTS_VIEW = 'RECEIPTS_VIEW';
+    public const RECEIPTS_CREATE = 'RECEIPTS_CREATE';
+    public const RECEIPTS_EDIT = 'RECEIPTS_EDIT';
+    public const RECEIPTS_DELETE = 'RECEIPTS_DELETE';
+
     public const LEDGER_VIEW = 'LEDGER_VIEW';
     public const LEDGER_CREATE = 'LEDGER_CREATE';
     public const LEDGER_EDIT = 'LEDGER_EDIT';

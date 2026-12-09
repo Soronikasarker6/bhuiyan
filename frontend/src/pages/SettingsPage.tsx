@@ -34,7 +34,7 @@ import { StatCard, StatGrid } from '@/components/StatCard'
 import { useAppData } from '@/hooks/useAppData'
 import { usePageHeader } from '@/hooks/usePageHeader'
 import { usePermission } from '@/hooks/useAuth'
-import { PERMISSIONS } from '@/constants/permissions'
+import { INDUSTRY_PERMISSION_GROUPS, PERMISSIONS, isTradersPermission } from '@/constants/permissions'
 import type { AppUser, Category, Direction, ExpenseType, Role, UnitOfMeasure } from '@/types'
 import { formatDateTime } from '@/utils/format'
 import { newestFirst, now, uid } from '@/utils/id'
@@ -823,6 +823,7 @@ function RolesPanel() {
 
       <RoleTable
         roles={roles}
+        countPermission={(p) => !isTradersPermission(p)}
         onEdit={(role) => {
           setEditing(role)
           setFormOpen(true)
@@ -830,7 +831,7 @@ function RolesPanel() {
         onDelete={remove}
       />
 
-      <RoleForm open={formOpen} onOpenChange={setFormOpen} editing={editing} onSubmit={submit} />
+      <RoleForm open={formOpen} onOpenChange={setFormOpen} editing={editing} onSubmit={submit} groups={INDUSTRY_PERMISSION_GROUPS} />
     </div>
   )
 }

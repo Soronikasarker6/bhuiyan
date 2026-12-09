@@ -5,8 +5,6 @@ import { z } from 'zod'
 import { Plus, Scale } from 'lucide-react'
 import { MessageStrip } from '@ui5/webcomponents-react/MessageStrip'
 import type { Product } from '@/types'
-import { Dialog } from '@ui5/webcomponents-react/Dialog'
-import { Bar } from '@ui5/webcomponents-react/Bar'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Field } from '@/components/Field'
 import { Button } from '@/components/ui/button'
@@ -160,35 +158,14 @@ export function ImportEntryForm({
     onOpenChange(false)
   }
 
+  void open
   return (
     <>
-    <Dialog
-      open={open}
-      headerText="New import entry"
-      onBeforeClose={(e) => {
-        // Escape goes through the same guard as Cancel; a programmatic close (open → false) is let through.
-        if (!e.detail.escPressed) return
-        e.preventDefault()
-        requestClose()
-      }}
-      className="w-[calc(100vw-2rem)] max-w-2xl"
-      footer={
-        <Bar
-          design="Footer"
-          endContent={
-            <>
-              <Button variant="ghost" onClick={requestClose} disabled={isSubmitting}>
-                Cancel
-              </Button>
-              <Button loading={isSubmitting} disabled={products.length === 0} onClick={submit}>
-                <Plus />
-                Record import
-              </Button>
-            </>
-          }
-        />
-      }
-    >
+    <section className="mb-4 rounded-xl border border-border bg-card shadow-card">
+      <header className="border-b border-border px-4 py-3">
+        <h2 className="text-[0.9375rem] font-semibold leading-tight tracking-tight">New import entry</h2>
+      </header>
+      <div className="p-4">
       <form onSubmit={submit} noValidate className="p-1">
         <p className="mb-4 text-xs text-muted-foreground">Weighbridge in, weighbridge out — net weight is worked out for you.</p>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -313,7 +290,17 @@ export function ImportEntryForm({
           </p>
         )}
       </form>
-    </Dialog>
+      </div>
+      <footer className="flex justify-end gap-2 border-t border-border px-4 py-3">
+              {isDirty && (<Button variant="ghost" onClick={requestClose} disabled={isSubmitting}>
+                Cancel
+              </Button>)}
+              <Button loading={isSubmitting} disabled={products.length === 0} onClick={submit}>
+                <Plus />
+                Record import
+              </Button>
+      </footer>
+    </section>
     <ConfirmDialog
       open={confirmDiscard}
       onOpenChange={setConfirmDiscard}

@@ -48,6 +48,12 @@ class RoleController extends Controller
         return array_values(array_filter($names, fn ($p) => str_starts_with($p, 'TRADERS_')));
     }
 
+    /** @param  list<string>  $names */
+    private function industryOnly(array $names): array
+    {
+        return array_values(array_filter($names, fn ($p) => ! str_starts_with($p, 'TRADERS_')));
+    }
+
     public function index(Request $request)
     {
         return $this->visible($request)->with('permissions')->orderBy('name')->get()->map(fn (Role $r) => $this->present($r));
@@ -58,7 +64,7 @@ class RoleController extends Controller
         $data = $request->validated();
         $traders = $this->traders($request);
         $role = Role::create(['name' => $data['name'], 'guard_name' => 'api', 'business' => $traders ? 'traders' : null]);
-        $role->syncPermissions($traders ? $this->tradersOnly($data['permissions'] ?? []) : ($data['permissions'] ?? []));
+        $role->syncPermissions($traders ? $this->tradersOnly($data['permissions'] ?? []) : $this->industryOnly($data['permissions'] ?? []));
 
         $this->audit->record(AuditEntity::ROLE, $role->id, AuditAction::PERMISSION_CHANGE, [
             'record' => $role->name,
@@ -66,7 +72,7 @@ class RoleController extends Controller
             'summary' => sprintf(
                 'Created role %s with %d permissions',
                 $role->name,
-                count($data['permissions'] ?? []),
+                $role->permissions()->count(),
             ),
         ]);
 
@@ -89,8 +95,11 @@ class RoleController extends Controller
             $role->update(['name' => $data['name']]);
             $role->syncPermissions(array_merge($keep, $this->tradersOnly($data['permissions'] ?? [])));
         } else {
+            // Industry never changes a role's TRADERS_* permissions — those
+            // belong to Traders Settings → Roles — so they are kept as they are.
+            $keep = $role->permissions->pluck('name')->filter(fn ($p) => str_starts_with($p, 'TRADERS_'))->values()->all();
             $role->update(['name' => $data['name']]);
-            $role->syncPermissions($data['permissions'] ?? []);
+            $role->syncPermissions(array_merge($keep, $this->industryOnly($data['permissions'] ?? [])));
         }
 
         // What a role may do is what everyone holding it may do, so this is

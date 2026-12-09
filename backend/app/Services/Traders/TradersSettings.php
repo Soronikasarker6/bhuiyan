@@ -22,7 +22,7 @@ class TradersSettings
     public const DEFAULTS = [
         'feet_per_ton' => 25.0,
         'invoice_prefix' => 'TRD',
-        'default_unit' => 'ton',
+        'default_unit' => 'feet',
         'pdf_footer_note' => '',
     ];
 
@@ -38,7 +38,7 @@ class TradersSettings
         return [
             'feet_per_ton' => (float) $values['feet_per_ton'],
             'invoice_prefix' => (string) $values['invoice_prefix'],
-            'default_unit' => $values['default_unit'] === 'feet' ? 'feet' : 'ton',
+            'default_unit' => $values['default_unit'] === 'ton' ? 'ton' : 'feet',
             'pdf_footer_note' => (string) ($values['pdf_footer_note'] ?? ''),
         ];
     }

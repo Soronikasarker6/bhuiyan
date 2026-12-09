@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Plus, Receipt, Scale, Users, Wallet } from 'lucide-react'
+import { Receipt, Scale, Users, Wallet } from 'lucide-react'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { toast } from 'sonner'
 import { Section } from '@/components/PageHeader'
 import { StatCard, StatGrid } from '@/components/StatCard'
@@ -146,7 +147,7 @@ export default function SalesPage() {
   }
 
   /** Which kind of sale the create form records. */
-  const [newSaleType, setNewSaleType] = useState<SaleType | null>(null)
+  const [newSaleType, setNewSaleType] = useState<SaleType>('finished_product')
 
   const thisYear = new Date().getFullYear()
   const thisMonth = new Date().getMonth()
@@ -709,30 +710,38 @@ export default function SalesPage() {
       </Section>
 
       {canCreate && (
-        <>
-          <SaleForm
-            open={newSaleType === 'finished_product'}
-            onOpenChange={(open) => setNewSaleType(open ? 'finished_product' : null)}
-            customers={data.customers}
-            products={products}
-            meshSizes={meshSizes}
-            accounts={data.accounts}
-            nextInvoiceNo={invoiceNo}
-            availableBags={availableBags}
-            onSubmit={addSale}
-          />
-          <RawMaterialSaleForm
-            open={newSaleType === 'raw_material'}
-            onOpenChange={(open) => setNewSaleType(open ? 'raw_material' : null)}
-            customers={data.customers}
-            products={products}
-            accounts={data.accounts}
-            nextInvoiceNo={invoiceNo}
-            availableRawTon={rawStockFor}
-            customerAdvance={customerAdvance}
-            onSubmit={addRawSale}
-          />
-        </>
+        <Tabs value={newSaleType} onValueChange={(v) => setNewSaleType(v as SaleType)} className="mb-4">
+          <TabsList className="mb-3">
+            <TabsTrigger value="finished_product">{SALE_TYPE_LABEL.finished_product} sale</TabsTrigger>
+            <TabsTrigger value="raw_material">{SALE_TYPE_LABEL.raw_material} sale</TabsTrigger>
+          </TabsList>
+          <TabsContent value="finished_product">
+            <SaleForm
+              open
+              onOpenChange={() => {}}
+              customers={data.customers}
+              products={products}
+              meshSizes={meshSizes}
+              accounts={data.accounts}
+              nextInvoiceNo={invoiceNo}
+              availableBags={availableBags}
+              onSubmit={addSale}
+            />
+          </TabsContent>
+          <TabsContent value="raw_material">
+            <RawMaterialSaleForm
+              open
+              onOpenChange={() => {}}
+              customers={data.customers}
+              products={products}
+              accounts={data.accounts}
+              nextInvoiceNo={invoiceNo}
+              availableRawTon={rawStockFor}
+              customerAdvance={customerAdvance}
+              onSubmit={addRawSale}
+            />
+          </TabsContent>
+        </Tabs>
       )}
 
       <SalesTable
@@ -744,20 +753,6 @@ export default function SalesPage() {
         lockReason={lockReason}
         onReverse={reverseSale}
         filtered={filtersActive}
-        headerActions={
-          canCreate && (
-            <>
-              <Button size="sm" onClick={() => setNewSaleType('finished_product')}>
-                <Plus />
-                Add Finished Product Sale
-              </Button>
-              <Button size="sm" variant="outline" className="border border-primary-700 text-primary-700" onClick={() => setNewSaleType('raw_material')}>
-                <Plus />
-                Add Raw Material Sale
-              </Button>
-            </>
-          )
-        }
       />
 
       <EditSaleDialog

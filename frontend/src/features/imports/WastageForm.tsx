@@ -4,8 +4,6 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { Plus } from 'lucide-react'
 import type { Product } from '@/types'
-import { Dialog } from '@ui5/webcomponents-react/Dialog'
-import { Bar } from '@ui5/webcomponents-react/Bar'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Field } from '@/components/Field'
 import { Button } from '@/components/ui/button'
@@ -135,35 +133,14 @@ export function WastageForm({
     onOpenChange(false)
   }
 
+  void open
   return (
     <>
-    <Dialog
-      open={open}
-      headerText="Record wastage"
-      onBeforeClose={(e) => {
-        // Escape goes through the same guard as Cancel; a programmatic close (open → false) is let through.
-        if (!e.detail.escPressed) return
-        e.preventDefault()
-        requestClose()
-      }}
-      className="w-[calc(100vw-2rem)] max-w-xl"
-      footer={
-        <Bar
-          design="Footer"
-          endContent={
-            <>
-              <Button variant="ghost" onClick={requestClose} disabled={isSubmitting}>
-                Cancel
-              </Button>
-              <Button variant="destructive" loading={isSubmitting} disabled={products.length === 0} onClick={submit}>
-                <Plus />
-                Record wastage
-              </Button>
-            </>
-          }
-        />
-      }
-    >
+    <section className="mb-4 rounded-xl border border-border bg-card shadow-card">
+      <header className="border-b border-border px-4 py-3">
+        <h2 className="text-[0.9375rem] font-semibold leading-tight tracking-tight">Record wastage</h2>
+      </header>
+      <div className="p-4">
       <form onSubmit={submit} noValidate className="p-1">
         <p className="mb-4 text-xs text-muted-foreground">Raw material lost before it became a bag — deducted from stock, reported separately.</p>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -201,7 +178,17 @@ export function WastageForm({
 
         <button type="submit" hidden />
       </form>
-    </Dialog>
+      </div>
+      <footer className="flex justify-end gap-2 border-t border-border px-4 py-3">
+              {isDirty && (<Button variant="ghost" onClick={requestClose} disabled={isSubmitting}>
+                Cancel
+              </Button>)}
+              <Button variant="destructive" loading={isSubmitting} disabled={products.length === 0} onClick={submit}>
+                <Plus />
+                Record wastage
+              </Button>
+      </footer>
+    </section>
     <ConfirmDialog
       open={confirmDiscard}
       onOpenChange={setConfirmDiscard}

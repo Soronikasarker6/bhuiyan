@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Factory, Package, Plus, Scale, TriangleAlert } from 'lucide-react'
+import { Factory, Package, Scale, TriangleAlert } from 'lucide-react'
 import { toast } from 'sonner'
 import { Section } from '@/components/PageHeader'
 import { StatCard, StatGrid } from '@/components/StatCard'
@@ -65,8 +65,6 @@ export default function ImportPage() {
   const canCreate = usePermission(PERMISSIONS.RAW_MATERIAL_CREATE)
   const [productFilter, setProductFilter] = useState(ALL)
   const [activeTab, setActiveTab] = useState('imports')
-  const [newImportOpen, setNewImportOpen] = useState(false)
-  const [newWastageOpen, setNewWastageOpen] = useState(false)
   const [editingImport, setEditingImport] = useState<ImportRow | null>(null)
   // §6 — an optional reporting window over the register and the stock figures.
   // Empty by default, so the page opens on the all-time position.
@@ -626,6 +624,17 @@ export default function ImportPage() {
         </TabsList>
 
         <TabsContent value="imports">
+          {canCreate && (
+            <ImportEntryForm
+              open
+              onOpenChange={() => {}}
+              products={products}
+              pricesForProduct={pricesForProduct}
+              shipNames={shipNames}
+              truckNos={truckNos}
+              onSubmit={addEntry}
+            />
+          )}
           <ImportTable
             rows={rows}
             cycleStatusOf={(shipmentId) => data.shipmentCycles.find((c) => c.id === shipmentId)?.status}
@@ -633,12 +642,6 @@ export default function ImportPage() {
             onEdit={setEditingImport}
             headerActions={
               <>
-                {canCreate && (
-                  <Button size="sm" onClick={() => setNewImportOpen(true)}>
-                    <Plus />
-                    New Import
-                  </Button>
-                )}
                 {typeFilter}
               </>
             }
@@ -646,6 +649,16 @@ export default function ImportPage() {
         </TabsContent>
 
         <TabsContent value="wastage">
+          {canCreate && (
+            <WastageForm
+              open
+              onOpenChange={() => {}}
+              products={products}
+              availableTon={wastageAvailableTon}
+              cycleClosed={wastageCycleClosed}
+              onSubmit={addWastage}
+            />
+          )}
           <WastageTable
             rows={wastageRows}
             onDelete={deleteWastage}
@@ -653,12 +666,6 @@ export default function ImportPage() {
             onReverse={reverseWastage}
             headerActions={
               <>
-                {canCreate && (
-                  <Button size="sm" variant="destructive" onClick={() => setNewWastageOpen(true)}>
-                    <Plus />
-                    New Wastage
-                  </Button>
-                )}
                 {typeFilter}
               </>
             }
@@ -675,28 +682,6 @@ export default function ImportPage() {
           />
         </TabsContent>
       </Tabs>
-
-      {canCreate && (
-        <>
-          <ImportEntryForm
-            open={newImportOpen}
-            onOpenChange={setNewImportOpen}
-            products={products}
-            pricesForProduct={pricesForProduct}
-            shipNames={shipNames}
-            truckNos={truckNos}
-            onSubmit={addEntry}
-          />
-          <WastageForm
-            open={newWastageOpen}
-            onOpenChange={setNewWastageOpen}
-            products={products}
-            availableTon={wastageAvailableTon}
-            cycleClosed={wastageCycleClosed}
-            onSubmit={addWastage}
-          />
-        </>
-      )}
 
       <EditImportDialog
         row={editingImport}

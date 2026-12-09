@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Banknote, Plus, Users } from 'lucide-react'
+import { Banknote, Users } from 'lucide-react'
 import { toast } from 'sonner'
 import type { CustomerLedgerRow } from '@/types'
 import { Section } from '@/components/PageHeader'
@@ -171,14 +171,6 @@ export default function PaymentsPage() {
         title="Cash In history"
         description={`${paymentRows.length} payments recorded`}
         noPadding
-        actions={
-          canCreate && (
-            <Button size="sm" variant="success" onClick={() => setNewOpen(true)}>
-              <Plus />
-              New Cash In
-            </Button>
-          )
-        }
       >
         <CustomerLedgerTable
           rows={paymentRows}

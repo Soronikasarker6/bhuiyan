@@ -194,6 +194,8 @@ interface AppDataValue {
   setCompanyCostSelections: (monthKey: string, categoryIds: ID[]) => Promise<void>
   /** Edit a raw material import already recorded — recalculates net weight/ton and re-validates stock server-side. */
   updateRawMaterialImport: (id: ID, input: ShipmentInput) => Promise<void>
+  /** Reload everything from the server (API build only) — after a write made outside this hook. */
+  refresh?: () => Promise<void>
 }
 
 const AppDataContext = createContext<AppDataValue | null>(null)
@@ -1249,6 +1251,7 @@ function useApiAppData(): AppDataValue {
       setCompanyCostSelection,
       setCompanyCostSelections,
       updateRawMaterialImport,
+      refresh,
     }),
     [
       data,
@@ -1271,6 +1274,7 @@ function useApiAppData(): AppDataValue {
       setCompanyCostSelection,
       setCompanyCostSelections,
       updateRawMaterialImport,
+      refresh,
     ],
   )
 }

@@ -54,6 +54,10 @@ export const PERMISSIONS = {
   CASH_IN_CREATE: 'CASH_IN_CREATE',
   CASH_IN_EDIT: 'CASH_IN_EDIT',
   CASH_IN_DELETE: 'CASH_IN_DELETE',
+  RECEIPTS_VIEW: 'RECEIPTS_VIEW',
+  RECEIPTS_CREATE: 'RECEIPTS_CREATE',
+  RECEIPTS_EDIT: 'RECEIPTS_EDIT',
+  RECEIPTS_DELETE: 'RECEIPTS_DELETE',
 
   LEDGER_VIEW: 'LEDGER_VIEW',
   LEDGER_CREATE: 'LEDGER_CREATE',
@@ -172,6 +176,10 @@ export const PERMISSION_GROUPS: Array<{ label: string; permissions: Permission[]
     ],
   },
   {
+    label: 'Money Receipts',
+    permissions: [PERMISSIONS.RECEIPTS_VIEW, PERMISSIONS.RECEIPTS_CREATE, PERMISSIONS.RECEIPTS_EDIT, PERMISSIONS.RECEIPTS_DELETE],
+  },
+  {
     label: 'Cash & Bank Ledger',
     permissions: [
       PERMISSIONS.LEDGER_VIEW,
@@ -221,3 +229,12 @@ export const PERMISSION_GROUPS: Array<{ label: string; permissions: Permission[]
   { label: 'Traders — Settings', permissions: [PERMISSIONS.TRADERS_SETTINGS_VIEW, PERMISSIONS.TRADERS_SETTINGS_EDIT] },
   { label: 'Traders — Audit History', permissions: [PERMISSIONS.TRADERS_AUDIT_VIEW] },
 ]
+
+/** Bhuiyan Traders' own permissions — managed only in Traders Settings → Roles. */
+export const isTradersPermission = (permission: string) => permission.startsWith('TRADERS_')
+
+/** What Bhuiyan Industry's Roles tab offers — no Traders groups. */
+export const INDUSTRY_PERMISSION_GROUPS = PERMISSION_GROUPS.filter((g) => g.permissions.every((p) => !isTradersPermission(p)))
+
+/** What Traders' Roles tab offers. */
+export const TRADERS_PERMISSION_GROUPS = PERMISSION_GROUPS.filter((g) => g.permissions.every(isTradersPermission))

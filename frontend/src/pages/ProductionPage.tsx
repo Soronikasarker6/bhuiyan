@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Boxes, Factory, Lock, Package, Receipt, Pencil, Plus, Scale, Trash2, Undo2 } from 'lucide-react'
+import { Boxes, Factory, Lock, Package, Receipt, Pencil, Scale, Trash2, Undo2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Section } from '@/components/PageHeader'
 import { StatCard, StatGrid } from '@/components/StatCard'
@@ -311,17 +311,9 @@ export default function ProductionPage() {
           title="Production entries"
           description={`${rawEntries.length} entries for this product`}
           noPadding
-          actions={
-            canCreate && (
-              <Button size="sm" onClick={() => setNewEntryOpen(true)}>
-                <Plus />
-                New Production
-              </Button>
-            )
-          }
         >
           {rawEntries.length === 0 ? (
-            <EmptyState icon={Boxes} size="sm" title="No entries yet" description="Use New Production to record today's bagging." />
+            <EmptyState icon={Boxes} size="sm" title="No entries yet" description="Record today's bagging above." />
           ) : (
             <Table>
               <TableHeader>

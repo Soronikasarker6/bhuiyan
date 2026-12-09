@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
-import { ChevronDown, ChevronRight, Coins, Plus, FileText, HandCoins, Pencil, Receipt, Search, Trash2, Users, Wallet } from 'lucide-react'
+import { ChevronDown, ChevronRight, Coins, FileText, HandCoins, Pencil, Receipt, Search, Trash2, Users, Wallet } from 'lucide-react'
 import { Section } from '@/components/PageHeader'
 import { StatCard, StatGrid } from '@/components/StatCard'
 import { EmptyState } from '@/components/EmptyState'
@@ -45,7 +45,6 @@ export default function TradersExportPage() {
   const [unitFilter, setUnitFilter] = useState(ALL)
   const [invoiceSearch, setInvoiceSearch] = useState('')
   const [editing, setEditing] = useState<TraderExport | null>(null)
-  const [creating, setCreating] = useState(false)
   const [cancelling, setCancelling] = useState<TraderExport | null>(null)
   const [expanded, setExpanded] = useState<string | null>(null)
   const [invoiceNo, setInvoiceNo] = useState('')
@@ -108,7 +107,7 @@ export default function TradersExportPage() {
 
       {(canCreate || (editing && canEdit)) && (
         <ExportForm
-          open={creating || editing !== null}
+          open
           editing={editing}
           invoiceNo={invoiceNo || 'new invoice'}
           customers={data.customers}
@@ -116,24 +115,18 @@ export default function TradersExportPage() {
           accounts={data.accounts}
           feetPerTon={data.settings.feetPerTon}
           defaultUnit={data.settings.defaultUnit}
-          onCancelEdit={() => { setEditing(null); setCreating(false) }}
+          onCancelEdit={() => { setEditing(null) }}
           onSubmit={async (input) => {
             const ok = editing
               ? await save(() => tradersService.updateExport(editing.id, input), `Invoice ${editing.invoiceNo} corrected`)
               : await save(() => tradersService.createExport(input), 'Export recorded')
-            if (ok) { setEditing(null); setCreating(false) }
+            if (ok) { setEditing(null) }
             return ok
           }}
         />
       )}
 
       <Section title="Invoices" actions={<div className="flex flex-wrap items-center gap-2">
-        {canCreate && (
-          <Button size="sm" variant="outline" className="border border-primary-700 text-primary-700" onClick={() => { setEditing(null); setCreating(true) }}>
-            <Plus />
-            New Export
-          </Button>
-        )}
         <ExportMenu
           variant="default"
           disabled={filtered.length === 0}
@@ -176,7 +169,7 @@ export default function TradersExportPage() {
         </div>
 
         {filtered.length === 0 ? (
-          <EmptyState icon={Receipt} size="sm" title={data.exports.length ? 'No invoices match these filters' : 'No exports yet'} description={data.exports.length ? 'Widen the date range or clear a filter.' : 'Use New Export to record the first invoice.'} />
+          <EmptyState icon={Receipt} size="sm" title={data.exports.length ? 'No invoices match these filters' : 'No exports yet'} description={data.exports.length ? 'Widen the date range or clear a filter.' : 'Record the first invoice above.'} />
         ) : (
           <Table>
             <TableHeader>
@@ -212,7 +205,7 @@ export default function TradersExportPage() {
                             <FileText />
                           </Button>
                           {canEdit && (
-                            <Button size="icon-sm" variant="ghost" aria-label={`Edit invoice ${e.invoiceNo}`} onClick={() => { setCreating(false); setEditing(e) }}>
+                            <Button size="icon-sm" variant="ghost" aria-label={`Edit invoice ${e.invoiceNo}`} onClick={() => { setEditing(e) }}>
                               <Pencil />
                             </Button>
                           )}
