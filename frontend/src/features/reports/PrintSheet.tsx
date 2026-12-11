@@ -64,9 +64,10 @@ export function PrintProvider({ children }: { children: ReactNode }) {
   const [payload, setPayload] = useState<PrintPayload | null>(null)
 
   const print = useCallback((next: PrintPayload) => {
+    // The dialog opens from PrintSheet's `onReady`, once its pages are laid
+    // out and every image (seal, logo) has loaded — a fixed delay was too
+    // short on phones, which printed the seal missing or half-drawn.
     setPayload(next)
-    // One frame for the sheet to mount before the print dialog reads the DOM.
-    window.setTimeout(() => window.print(), 100)
   }, [])
 
   // Clear after printing so the sheet is not left in the DOM, where it would
@@ -80,7 +81,7 @@ export function PrintProvider({ children }: { children: ReactNode }) {
   return (
     <PrintContext.Provider value={{ print }}>
       {children}
-      {payload && <PrintSheet payload={payload} />}
+      {payload && <PrintSheet payload={payload} onReady={() => window.print()} />}
     </PrintContext.Provider>
   )
 }
@@ -122,6 +123,52 @@ export function printPayloadToCsv(payload: PrintPayload): string {
   }
 
   return '﻿' + lines.join('\r\n')
+}
+
+/** The printed content width the pages are laid out for: A4 less the 14mm `@page` margins. */
+const PRINT_WIDTH_PX = 182 * (96 / 25.4)
+
+/**
+ * iPhone / iPad Safari lays a printed page out at the screen's width (about
+ * 400–500 CSS px) instead of the paper's, so a page block sized for A4 is
+ * too wide (columns cut off on the right) and too tall (it spills onto a
+ * second sheet, pushing the seal there half-clipped). Zooming the whole sheet
+ * by screen width ÷ A4 width shrinks each page block to fit one sheet, laid
+ * out exactly as on desktop. Every other browser lays print out at the
+ * paper's width and gets 1.
+ */
+function iosPrintZoom(): number {
+  if (typeof navigator === 'undefined' || typeof document === 'undefined') return 1
+  const ios =
+    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    // iPadOS reports itself as a Mac, but a Mac has no touch screen.
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  if (!ios) return 1
+  const width = document.documentElement.clientWidth || window.innerWidth
+  // A little under the screen width, so rounding never puts a block past its sheet.
+  return Math.min(1, (width * 0.94) / PRINT_WIDTH_PX)
+}
+
+/**
+ * Resolves when every image inside `root` has loaded and decoded, or after
+ * `timeoutMs` at the latest, so a missing image can never block printing.
+ */
+function waitForImages(root: HTMLElement, timeoutMs: number): Promise<void> {
+  const images = [...root.querySelectorAll('img')]
+  const ready = Promise.all(
+    images.map((img) => {
+      // Inside a hidden sheet some browsers defer loading; ask for it now.
+      img.loading = 'eager'
+      const loaded = img.complete
+        ? Promise.resolve()
+        : new Promise<void>((resolve) => {
+            img.addEventListener('load', () => resolve(), { once: true })
+            img.addEventListener('error', () => resolve(), { once: true })
+          })
+      return loaded.then(() => (img.decode ? img.decode().catch(() => undefined) : undefined))
+    }),
+  ).then(() => undefined)
+  return Promise.race([ready, new Promise<void>((resolve) => window.setTimeout(resolve, timeoutMs))])
 }
 
 /** One millimetre in CSS pixels. */
@@ -171,11 +218,36 @@ interface SheetLayout {
  * its own company seal and column header. Both renders happen before the
  * browser paints, well inside the delay before `window.print()`.
  */
-function PrintSheet({ payload }: { payload: PrintPayload }) {
+function PrintSheet({ payload, onReady }: { payload: PrintPayload; onReady: () => void }) {
   const { profile } = useCompanyProfile()
   const [layout, setLayout] = useState<SheetLayout | null>(null)
   const measureRef = useRef<HTMLDivElement>(null)
+  const sheetRef = useRef<HTMLDivElement>(null)
+  const printedFor = useRef<PrintPayload | null>(null)
+  const onReadyRef = useRef(onReady)
+  onReadyRef.current = onReady
   const current = layout && layout.payload === payload && layout.profile === profile ? layout : null
+
+  // Once the pages exist, wait for their images, then open the print dialog —
+  // once per document. A phone may take well over a frame to fetch and decode
+  // the seal; printing before that leaves it out of the PDF.
+  useEffect(() => {
+    if (!current || !sheetRef.current || printedFor.current === payload) return
+    let cancelled = false
+    waitForImages(sheetRef.current, 4000).then(() => {
+      // Two frames so the decoded images are painted into the pages first.
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          if (cancelled || printedFor.current === payload) return
+          printedFor.current = payload
+          onReadyRef.current()
+        }),
+      )
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [current, payload])
 
   useLayoutEffect(() => {
     if (current || !measureRef.current) return
@@ -251,9 +323,10 @@ function PrintSheet({ payload }: { payload: PrintPayload }) {
 
   return (
     <div
+      ref={sheetRef}
       className="print-sheet hidden"
       aria-hidden
-      style={{ '--print-scale': current.scale } as React.CSSProperties}
+      style={{ '--print-scale': current.scale, zoom: iosPrintZoom() } as React.CSSProperties}
     >
       {current.pages.map((page, index) => (
         <section key={index} className="print-page">

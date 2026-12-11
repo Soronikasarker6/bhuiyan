@@ -114,7 +114,7 @@ export function EditPaymentDialog({
       }
     >
       {row && (
-        <form onSubmit={submit} noValidate className="min-w-[20rem] space-y-4 p-1">
+        <form onSubmit={submit} noValidate className="w-full sm:min-w-[20rem] space-y-4 p-1">
           <Field
             required
             label="Customer"

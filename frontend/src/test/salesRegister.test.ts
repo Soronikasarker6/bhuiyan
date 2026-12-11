@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Customer, CustomerTransaction, MeshSize, Product, Sale, SaleItem } from '@/types'
-import { buildSaleSummaries, buildSaleTransactions, filterSaleSummaries } from '@/utils/sales'
+import { buildSaleSummaries, buildSaleTransactions, compareSalesByDate, filterSaleSummaries } from '@/utils/sales'
 import { salesRegisterLines, salesRegisterPayload, salesRegisterTotals } from '@/utils/salesRegister'
 import { printPayloadToCsv } from '@/features/reports/PrintSheet'
 
@@ -206,5 +206,44 @@ describe('export payload (CSV / PDF)', () => {
     const tricky = summaries.map((s) => (s.id === 's2' ? { ...s, customerName: 'Feed, "Mills" BD' } : s))
     const csv = printPayloadToCsv(salesRegisterPayload({ ...base, sales: tricky }))
     expect(csv).toContain('"Feed, ""Mills"" BD"')
+  })
+})
+
+describe('Sales register order — latest sale date first', () => {
+  // The register's default view: compareSalesByDate, newest first (as useSortableSearch applies 'desc').
+  const registerOrder = <T extends { id: string; date: string; createdAt?: string }>(rows: T[]) =>
+    [...rows].sort(compareSalesByDate).reverse().map((r) => r.id)
+
+  const sale = (id: string, date: string, createdAt: string) => ({ id, date, createdAt })
+
+  it('orders by sale date, latest first, regardless of when each sale was entered', () => {
+    const rows = [
+      sale('1', '2026-12-10', '2026-12-10T08:00:00Z'),
+      sale('2', '2026-11-28', '2026-11-28T09:00:00Z'),
+      // Entered last, but back-dated: it belongs between the two, not on top.
+      sale('3', '2026-12-01', '2026-12-11T15:00:00Z'),
+    ]
+    expect(registerOrder(rows)).toEqual(['1', '3', '2'])
+  })
+
+  it('puts the most recently created first among sales on the same date', () => {
+    const rows = [
+      sale('10', '2026-12-10', '2026-12-10T08:00:00Z'),
+      sale('11', '2026-12-10', '2026-12-10T17:30:00Z'),
+      sale('12', '2026-12-09', '2026-12-10T18:00:00Z'),
+      sale('13', '2026-12-10', '2026-12-10T12:00:00Z'),
+    ]
+    expect(registerOrder(rows)).toEqual(['11', '13', '10', '12'])
+  })
+
+  it('falls back to the id when same-day sales share a creation time, so the order is stable', () => {
+    const rows = [sale('7', '2026-12-10', '2026-12-10T08:00:00Z'), sale('9', '2026-12-10', '2026-12-10T08:00:00Z'), sale('8', '2026-12-10', '2026-12-10T08:00:00Z')]
+    expect(registerOrder(rows)).toEqual(['9', '8', '7'])
+    expect(registerOrder([...rows].reverse())).toEqual(['9', '8', '7'])
+  })
+
+  it('compares real dates across months and years, not text', () => {
+    const rows = [sale('a', '2025-12-31', '2025-12-31T10:00:00Z'), sale('b', '2026-01-02', '2026-01-02T10:00:00Z'), sale('c', '2026-01-10', '2026-01-10T10:00:00Z')]
+    expect(registerOrder(rows)).toEqual(['c', 'b', 'a'])
   })
 })

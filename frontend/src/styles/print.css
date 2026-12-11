@@ -105,6 +105,12 @@
   height: 130mm;
   z-index: 0;
   pointer-events: none;
+  /* Round seal: the wrapper crops the square image's corners. A rounded
+     `overflow: hidden` box prints the same everywhere; `clip-path` and
+     `mix-blend-mode` (used before) are dropped or drawn as a dark box by
+     mobile Safari / Chrome when they save a PDF. */
+  border-radius: 50%;
+  overflow: hidden;
 }
 
 .print-watermark img {
@@ -112,12 +118,8 @@
   width: 100%;
   height: 100%;
   object-fit: contain;
-  /* Round seal: clip the square image's corners just outside its outer ring. */
-  border-radius: 50%;
-  clip-path: circle(49.6% at 50% 50%);
-  opacity: 0.20;
-  /* Multiply drops the image's light background into the white paper. */
-  mix-blend-mode: multiply;
+  /* Plain transparency only — the one effect every print engine honours. */
+  opacity: 0.18;
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
 }

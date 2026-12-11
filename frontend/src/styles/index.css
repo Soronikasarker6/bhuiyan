@@ -17,3 +17,23 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/*
+ * Forms on small screens. A grid cell defaults to `min-width: auto`, so a
+ * long value (a customer's full name in a select, a date picker's intrinsic
+ * width) stretches the cell past its card. Let form cells and UI5 fields
+ * shrink to the space they are given instead.
+ */
+form .grid > *,
+form .flex > * {
+  min-width: 0;
+}
+form ui5-select,
+form ui5-date-picker,
+form ui5-date-range-picker,
+form ui5-input,
+form input,
+form textarea {
+  max-width: 100%;
+  min-width: 0;
+}

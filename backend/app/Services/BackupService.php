@@ -13,6 +13,7 @@ use App\Models\ProductionEntry;
 use App\Models\RawMaterialImport;
 use App\Models\Sale;
 use App\Models\SaleItem;
+use App\Models\TraderMoneyReceipt;
 use App\Models\Transaction;
 use App\Models\UnitOfMeasure;
 use App\Models\WastageEntry;
@@ -27,6 +28,9 @@ use Illuminate\Support\Facades\DB;
  */
 class BackupService
 {
+    /** Tables holding both businesses' rows, told apart by their `company` column. */
+    private const SHARED_TABLES = ['customer_transactions', 'transactions'];
+
     /** Full JSON dump of every table, parity with the current "Download backup". */
     public function exportAll(): array
     {
@@ -50,6 +54,8 @@ class BackupService
                 // does not contain.
                 'customer_transactions' => CustomerTransaction::withTrashed()->get(),
                 'transactions' => Transaction::withTrashed()->get(),
+                // Industry's Money Receipts (company-scoped, like the rows above).
+                'money_receipts' => TraderMoneyReceipt::all(),
                 'ledger_closings' => LedgerClosing::with('balances')->get(),
                 // Bhuiyan Traders' separate books. Account/Transaction are
                 // company-scoped, so the two keys above hold Industry's rows
@@ -60,16 +66,29 @@ class BackupService
         ];
     }
 
-    /** Wipes transactional data, keeps master/config data — mirrors clearTransactionalData(). */
+    /**
+     * Wipes Bhuiyan Industry's transactional data, keeps master/config data —
+     * mirrors clearTransactionalData(). Bhuiyan Traders' books are never
+     * touched: the two tables both businesses share (customer_transactions,
+     * transactions) are cleared for Industry's rows only; every other table
+     * here belongs to Industry alone.
+     */
     public function clearTransactionalData(): void
     {
         DB::transaction(function () {
+            // Industry's Money Receipts go with the customer payments and
+            // Cash & Bank rows they are tied to — never left pointing at nothing.
+            TraderMoneyReceipt::ofCompany(Company::INDUSTRY)->delete();
             foreach ([
                 'inventory_transactions', 'customer_transactions', 'sale_items', 'sales',
                 'ledger_closing_balances', 'ledger_closings', 'transactions',
                 'production_entries', 'wastage_entries', 'raw_material_imports',
             ] as $table) {
-                DB::table($table)->delete();
+                $query = DB::table($table);
+                if (in_array($table, self::SHARED_TABLES, true)) {
+                    $query->where('company', Company::INDUSTRY);
+                }
+                $query->delete();
             }
         });
     }

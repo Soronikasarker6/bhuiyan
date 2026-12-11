@@ -8,6 +8,7 @@ use App\Models\CustomerTransaction;
 use App\Models\TraderMoneyReceipt;
 use App\Models\Transaction;
 use App\Models\User;
+use App\Services\CustomerLedgerService;
 use App\Support\Company;
 use App\Support\CompanyContext;
 use Database\Seeders\PermissionSeeder;
@@ -71,5 +72,38 @@ class IndustryMoneyReceiptTest extends TestCase
         $this->postJson("/api/money-receipts/{$id}/bounce", ['reason' => 'Insufficient funds'])->assertOk()->assertJsonPath('status', 'bounced');
         $this->assertSame(0.0, $this->balance());
         $this->assertSame(0, $this->industry(fn () => Transaction::count()));
+    }
+
+    public function test_backup_includes_and_clearing_data_removes_industry_receipts(): void
+    {
+        $this->postJson('/api/money-receipts', [
+            'date' => '2026-12-10', 'customer_id' => $this->customer->id, 'amount' => 1000, 'method' => 'cash',
+        ])->assertCreated();
+
+        $this->assertCount(1, $this->getJson('/api/backup/export')->assertOk()->json('data.money_receipts'));
+
+        $this->postJson('/api/backup/clear-transactional')->assertSuccessful();
+        $this->assertSame(0, TraderMoneyReceipt::ofCompany('industry')->count());
+        $this->getJson('/api/money-receipts')->assertOk()->assertJsonCount(0);
+    }
+
+    public function test_clearing_industry_data_leaves_traders_books_untouched(): void
+    {
+        $ledger = app(CustomerLedgerService::class);
+        $pay = fn (Customer $c, Account $a) => $ledger->recordPayment([
+            'customer_id' => $c->id, 'date' => '2026-12-10', 'amount' => 700, 'method' => 'cash', 'account_id' => $a->id,
+        ]);
+        $this->industry(fn () => $pay($this->customer, $this->bank));
+        app(CompanyContext::class)->run(Company::TRADERS, fn () => $pay(
+            Customer::create(['name' => 'Traders Buyer']),
+            Account::create(['name' => 'Traders Cash Box', 'kind' => 'cash']),
+        ));
+
+        $this->postJson('/api/backup/clear-transactional')->assertSuccessful();
+
+        $this->assertSame(0, CustomerTransaction::ofCompany(Company::INDUSTRY)->withTrashed()->count());
+        $this->assertSame(0, Transaction::ofCompany(Company::INDUSTRY)->withTrashed()->count());
+        $this->assertSame(1, CustomerTransaction::ofCompany(Company::TRADERS)->count());
+        $this->assertSame(1, Transaction::ofCompany(Company::TRADERS)->count());
     }
 }

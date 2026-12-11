@@ -195,7 +195,7 @@ function EntryForm({
       }
     >
       {row && (
-        <form onSubmit={submit} noValidate className="min-w-[21rem] max-w-[26rem] space-y-3.5 p-1">
+        <form onSubmit={submit} noValidate className="w-full sm:min-w-[21rem] max-w-[26rem] space-y-3.5 p-1">
           <p className="text-2xs text-muted-foreground">
             The entry is corrected in place — it keeps its reference and its place in the register. The
             change is recorded in the audit history.
@@ -379,7 +379,7 @@ function TransferForm({
       }
     >
       {row && (
-        <form onSubmit={submit} noValidate className="min-w-[21rem] max-w-[26rem] space-y-3.5 p-1">
+        <form onSubmit={submit} noValidate className="w-full sm:min-w-[21rem] max-w-[26rem] space-y-3.5 p-1">
           <p className="flex items-start gap-2 rounded-lg border border-brass-200 bg-brass-50/60 px-3 py-2 text-2xs text-brass-800">
             <Link2 className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />
             <span>

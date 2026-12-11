@@ -89,7 +89,7 @@ export function AuditDetailDialog({
         />
       }
     >
-      <div className="min-w-[20rem] max-w-[34rem] space-y-4 p-1">
+      <div className="w-full sm:min-w-[20rem] max-w-[34rem] space-y-4 p-1">
         {loading && (
           <p className="flex items-center gap-2 py-6 text-[0.8125rem] text-muted-foreground">
             <StoneLoader />

@@ -17,6 +17,7 @@ import { bagKgOf, meshSizeNameOf, productNameOf } from './products'
 import { allocateCreditByCustomer, customerNameOf } from './customerLedger'
 import { isWithin } from './format'
 import { kgToTons } from './imports'
+import { compareCreated } from './id'
 
 /**
  * Sales.
@@ -595,4 +596,23 @@ export function checkWeighbridge(gross: unknown, tare: unknown): WeighbridgeChec
 /** The optional kg value to send/store: a number, or undefined when left blank. */
 export function optionalKg(value: unknown): number | undefined {
   return isBlankKg(value) ? undefined : Number(value)
+}
+
+/** A sale's business date (YYYY-MM-DD) as a number, so dates compare as dates rather than as text. */
+function saleDateValue(date: string): number {
+  const value = Date.parse(date.length === 10 ? `${date}T00:00:00Z` : date)
+  return Number.isNaN(value) ? 0 : value
+}
+
+/**
+ * Oldest → newest by sale date; sales on the same day by creation order
+ * (createdAt, then id). The Sales register shows it reversed — latest date
+ * first, and within a day the most recently created first — so the order is
+ * the same on every load, refresh and page.
+ */
+export function compareSalesByDate(
+  a: { id: string; date: string; createdAt?: string },
+  b: { id: string; date: string; createdAt?: string },
+): number {
+  return saleDateValue(a.date) - saleDateValue(b.date) || compareCreated(a, b)
 }

@@ -495,7 +495,7 @@ export default function ImportPage() {
   // One type filter, shown in whichever register header is active — same state, same filtering as before.
   const typeFilter = (
     <Select value={productFilter} onValueChange={setProductFilter}>
-      <SelectTrigger className="h-8 w-40 text-xs" aria-label="Filter by type"><SelectValue placeholder="All types" /></SelectTrigger>
+      <SelectTrigger className="h-8 w-full text-xs sm:w-40" aria-label="Filter by type"><SelectValue placeholder="All types" /></SelectTrigger>
       <SelectContent>
         <SelectItem value={ALL}>All types</SelectItem>
         {products.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}

@@ -49,13 +49,13 @@ export function UserTable({
       title="Users"
       description={`${users.length} users`}
       actions={
-        <div className="relative">
+        <div className="relative w-full sm:w-auto">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search name, email, role…"
-            className="h-8 w-56 pl-8 text-xs"
+            className="h-8 w-full pl-8 sm:w-56 text-xs"
           />
         </div>
       }
