@@ -12,11 +12,11 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { SortableHead } from '@/components/SortableHead'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Button } from '@/components/ui/button'
-import { CREATED, useSortableSearch } from '@/hooks/useSortableSearch'
+import { useSortableSearch } from '@/hooks/useSortableSearch'
 import { usePermission } from '@/hooks/useAuth'
 import { PERMISSIONS } from '@/constants/permissions'
 import { formatCurrency, formatDate, formatNumber, formatTons } from '@/utils/format'
-import { isRawMaterialSale, isReversedSale, itemsBagsTotal, saleBilledNetKg } from '@/utils/sales'
+import { compareSalesByDate, isRawMaterialSale, isReversedSale, itemsBagsTotal, saleBilledNetKg } from '@/utils/sales'
 import { SALE_STATUS_LABEL, SALE_STATUS_VARIANT } from '@/constants/saleStatus'
 
 /** A single-item invoice can show that item's own figure directly; a multi-item one can't collapse to one value. */
@@ -27,6 +27,7 @@ function itemFieldOrMultiple(sale: SaleSummary, field: 'productName' | 'meshSize
 }
 
 const PAGE_SIZE = 20
+
 
 export function SalesTable({
   sales,
@@ -72,7 +73,7 @@ export function SalesTable({
     searchText: (s) =>
       `${s.invoiceNo} ${s.customerName} ${s.truckNo ?? ''} ${s.items.map((i) => `${i.productName} ${i.meshSizeName}`).join(' ')}`,
     sorters: {
-      date: (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0),
+      date: compareSalesByDate,
       invoice: (a, b) => a.invoiceNo.localeCompare(b.invoiceNo),
       customer: (a, b) => a.customerName.localeCompare(b.customerName),
       ton: (a, b) => a.totalWeightTon - b.totalWeightTon,
@@ -80,11 +81,15 @@ export function SalesTable({
       paid: (a, b) => a.amountPaid - b.amountPaid,
       due: (a, b) => a.amountDue - b.amountDue,
     },
-    defaultSortKey: CREATED,
+    // Latest sale date first. Not creation order: a back-dated sale belongs
+    // in its own date's place, not on top of the register.
+    defaultSortKey: 'date',
   })
 
   const totalPages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE))
-  const pageRows = sorted.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE)
+  // A filter can shrink the list below the page being viewed — never show an empty page past the end.
+  const currentPage = Math.min(page, totalPages - 1)
+  const pageRows = sorted.slice(currentPage * PAGE_SIZE, currentPage * PAGE_SIZE + PAGE_SIZE)
 
   return (
     <Section
@@ -283,13 +288,13 @@ export function SalesTable({
           {totalPages > 1 && (
             <div className="flex items-center justify-between border-t border-border px-4 py-2.5 text-2xs text-muted-foreground">
               <span>
-                Page {page + 1} of {totalPages}
+                Page {currentPage + 1} of {totalPages}
               </span>
               <div className="flex gap-1.5">
-                <Button size="sm" variant="ghost" disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
+                <Button size="sm" variant="ghost" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>
                   Previous
                 </Button>
-                <Button size="sm" variant="ghost" disabled={page >= totalPages - 1} onClick={() => setPage((p) => p + 1)}>
+                <Button size="sm" variant="ghost" disabled={currentPage >= totalPages - 1} onClick={() => setPage(currentPage + 1)}>
                   Next
                 </Button>
               </div>
