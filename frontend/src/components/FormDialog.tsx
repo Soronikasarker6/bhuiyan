@@ -75,13 +75,13 @@ export function FormDialog({
 
   return (
     <>
-      <section ref={ref} className="mb-4 scroll-mt-4 rounded-xl border border-border bg-card shadow-card">
+      <section ref={ref} className="mb-4 scroll-mt-4 min-w-0 rounded-xl border border-border bg-card shadow-card">
         <header className="border-b border-border px-4 py-3">
           <h2 className="text-[0.9375rem] font-semibold leading-tight tracking-tight">{title}</h2>
           {description && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
         </header>
-        <div className={cn(styles.body, 'p-4')}>{children}</div>
-        <footer className="flex justify-end gap-2 border-t border-border px-4 py-3">
+        <div className={cn(styles.body, 'p-3 sm:p-4')}>{children}</div>
+        <footer className="flex flex-col-reverse gap-2 border-t border-border px-3 py-3 sm:flex-row sm:justify-end sm:px-4 [&>*]:w-full sm:[&>*]:w-auto">
           {(dirty || showCancel) && (
             <Button variant="ghost" onClick={requestClose} disabled={busy}>
               Cancel

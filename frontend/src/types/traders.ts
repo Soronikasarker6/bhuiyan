@@ -35,6 +35,8 @@ export interface TraderImport extends TraderQuantity {
   referenceNo?: string | null
   date: ISODate
   boatName: string
+  /** Null only on imports recorded before products were tracked. */
+  productId?: ID | null
   pricePerTon: number | null
   pricePerFeet: number | null
   total: number
@@ -94,4 +96,18 @@ export interface TraderMoneyReceipt {
   statusReason?: string | null
   createdAt: string
   updatedAt?: string
+}
+
+/** One unit's stock for a product — counted only from records billed in that unit, never converted. */
+export interface TraderStockLine {
+  imported: number
+  exported: number
+  available: number
+}
+
+/** Backend-calculated Bhuiyan Traders stock (TradersStockService) — shared by the Import and Export pages. */
+export interface TraderStock {
+  products: Array<{ productId: ID; name: string; code: string; ton: TraderStockLine; feet: TraderStockLine }>
+  /** Imports recorded before products were tracked. */
+  unassigned: { ton: number; feet: number; count: number }
 }

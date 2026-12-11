@@ -93,7 +93,7 @@ export function SalesTable({
       actions={
         <div className="flex flex-wrap items-center gap-2">
         {headerActions}
-        <div className="relative">
+        <div className="relative w-full sm:w-auto">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={search}
@@ -102,7 +102,7 @@ export function SalesTable({
               setPage(0)
             }}
             placeholder="Search invoice, customer, truck…"
-            className="h-8 w-56 pl-8 text-xs"
+            className="h-8 w-full pl-8 sm:w-56 text-xs"
           />
         </div>
         </div>

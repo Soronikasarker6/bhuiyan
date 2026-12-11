@@ -75,6 +75,7 @@ export default function TradersImportPage() {
           open
           editing={editing}
           accounts={data.accounts}
+          products={data.products}
           feetPerTon={data.settings.feetPerTon}
           defaultUnit={data.settings.defaultUnit}
           onCancelEdit={() => { setEditing(null) }}
@@ -119,6 +120,7 @@ export default function TradersImportPage() {
                 <TableHead>Ref.</TableHead>
                 <TableHead>Date</TableHead>
                 <TableHead>Boat</TableHead>
+                <TableHead>Product</TableHead>
                 <TableHead>Quantity</TableHead>
                 <TableHead numeric>Price</TableHead>
                 <TableHead numeric>Total</TableHead>
@@ -132,6 +134,7 @@ export default function TradersImportPage() {
                   <TableCell className="whitespace-nowrap font-mono text-xs">{i.referenceNo ?? '—'}</TableCell>
                   <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(i.date)}</TableCell>
                   <TableCell className="font-medium">{i.boatName}</TableCell>
+                  <TableCell className="whitespace-nowrap">{data.products.find((p) => p.id === i.productId)?.name ?? <span className="text-muted-foreground">Not assigned</span>}</TableCell>
                   <TableCell>
                     <QuantityText unit={i.unit} ton={i.ton} feet={i.feet} tonEstimated={i.tonEstimated} feetEstimated={i.feetEstimated} />
                   </TableCell>

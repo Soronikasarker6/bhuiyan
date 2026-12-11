@@ -104,7 +104,7 @@ export function ReasonDialog({
         />
       }
     >
-      <div className="min-w-[19rem] max-w-[26rem] space-y-3 p-1">
+      <div className="w-full sm:min-w-[19rem] max-w-[26rem] space-y-3 p-1">
         <div className="text-[0.8125rem] leading-relaxed text-muted-foreground">{description}</div>
         {children}
 

@@ -115,7 +115,7 @@ export function RoleForm({
                     />
                     {group.label}
                   </label>
-                  <div className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-1 pl-5">
+                  <div className="mt-1.5 grid grid-cols-1 gap-x-3 sm:grid-cols-2 gap-y-1 pl-5">
                     {group.permissions.map((permission) => (
                       <label key={permission} className="flex items-center gap-2 text-xs text-foreground/90">
                         <input

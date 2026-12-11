@@ -1,6 +1,7 @@
 import type {
   MoneyReceiptMethod,
   TraderMoneyReceipt,
+  TraderStock,
   Account,
   Category,
   CompanyProfile,
@@ -37,11 +38,13 @@ export interface TradersData {
   imports: TraderImport[]
   exports: TraderExport[]
   moneyReceipts: TraderMoneyReceipt[]
+  stock: TraderStock
 }
 
 export interface ImportInput {
   date: string
   boat_name: string
+  product_id: ID
   unit: TraderUnit
   ton: number | null
   feet: number | null
@@ -129,6 +132,8 @@ const productBody = (p: ProductInput) => ({
   default_price_per_feet: p.defaultPricePerFeet ?? null,
 })
 
+export const EMPTY_STOCK: TraderStock = { products: [], unassigned: { ton: 0, feet: 0, count: 0 } }
+
 export const tradersService = {
   async bootstrap(): Promise<TradersData> {
     const raw = await http.get<Record<string, unknown>>('/traders/bootstrap')
@@ -144,6 +149,7 @@ export const tradersService = {
       imports: mapEntities(raw.imports),
       exports: mapEntities(raw.exports),
       moneyReceipts: mapEntities(raw.moneyReceipts ?? []),
+      stock: raw.stock ? mapEntity<TraderStock>(raw.stock) : EMPTY_STOCK,
     }
   },
 

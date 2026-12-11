@@ -70,7 +70,7 @@ class TradersImportExportTest extends TestCase
     private function import(array $over = [])
     {
         return $this->postJson('/api/traders/imports', array_merge([
-            'date' => '2026-12-01', 'boat_name' => 'MV Sonar Tori', 'unit' => 'ton', 'ton' => 120,
+            'date' => '2026-12-01', 'boat_name' => 'MV Sonar Tori', 'product_id' => $this->p34->id, 'unit' => 'ton', 'ton' => 120,
             'price_per_ton' => 2500, 'price_per_feet' => 90,
         ], $over));
     }
@@ -137,7 +137,7 @@ class TradersImportExportTest extends TestCase
         $this->putJson('/api/traders/settings', ['feet_per_ton' => 30, 'invoice_prefix' => 'TRD', 'default_unit' => 'ton'])->assertOk();
 
         // A later edit of the same import keeps the factor it was recorded with.
-        $this->putJson("/api/traders/imports/{$id}", ['date' => '2026-12-01', 'boat_name' => 'MV Sonar Tori', 'unit' => 'ton', 'ton' => 100, 'price_per_ton' => 2500])
+        $this->putJson("/api/traders/imports/{$id}", ['date' => '2026-12-01', 'boat_name' => 'MV Sonar Tori', 'product_id' => $this->p34->id, 'unit' => 'ton', 'ton' => 100, 'price_per_ton' => 2500])
             ->assertOk()->assertJson(['feet' => 2500, 'feet_per_ton' => 25]);
         // New records use the new factor.
         $this->import(['boat_name' => 'New boat'])->assertJson(['feet' => 3600, 'feet_per_ton' => 30]);
@@ -164,7 +164,7 @@ class TradersImportExportTest extends TestCase
         $this->assertSame('Import Payment', $tx->category_name);
 
         // Edit: amount and account follow the import.
-        $this->putJson("/api/traders/imports/{$id}", ['date' => '2026-12-01', 'boat_name' => 'MV Sonar Tori', 'unit' => 'ton', 'ton' => 120, 'price_per_ton' => 2500, 'paid_amount' => 150000, 'paid_account_id' => $this->bank->id])
+        $this->putJson("/api/traders/imports/{$id}", ['date' => '2026-12-01', 'boat_name' => 'MV Sonar Tori', 'product_id' => $this->p34->id, 'unit' => 'ton', 'ton' => 120, 'price_per_ton' => 2500, 'paid_amount' => 150000, 'paid_account_id' => $this->bank->id])
             ->assertOk()->assertJson(['paid_amount' => 150000, 'paid_account_id' => $this->bank->id]);
 
         // The linked Cash Out cannot be edited or voided from the ledger.
@@ -172,7 +172,7 @@ class TradersImportExportTest extends TestCase
         $this->deleteJson("/api/traders/transactions/{$tx->id}")->assertStatus(422);
 
         // Paid back to zero → the Cash Out is voided.
-        $this->putJson("/api/traders/imports/{$id}", ['date' => '2026-12-01', 'boat_name' => 'MV Sonar Tori', 'unit' => 'ton', 'ton' => 120, 'price_per_ton' => 2500, 'paid_amount' => 0])
+        $this->putJson("/api/traders/imports/{$id}", ['date' => '2026-12-01', 'boat_name' => 'MV Sonar Tori', 'product_id' => $this->p34->id, 'unit' => 'ton', 'ton' => 120, 'price_per_ton' => 2500, 'paid_amount' => 0])
             ->assertOk()->assertJson(['paid_amount' => 0]);
         $this->assertSame(0, $this->traders(fn () => Transaction::where('trader_import_id', $id)->count()));
     }
@@ -331,5 +331,56 @@ class TradersImportExportTest extends TestCase
         $this->deleteJson("/api/traders/exports/{$id}")->assertForbidden();
         $this->deleteJson("/api/traders/imports/{$importId}")->assertForbidden();
         $this->putJson('/api/traders/settings', ['feet_per_ton' => 1, 'invoice_prefix' => 'X', 'default_unit' => 'ton'])->assertForbidden();
+    }
+
+    // ------------------------------------------------------------ stock
+
+    private function stockOf(int $productId): array
+    {
+        return collect($this->getJson('/api/traders/bootstrap')->assertOk()->json('stock.products'))->firstWhere('product_id', $productId);
+    }
+
+    public function test_stock_counts_ton_and_feet_separately_by_the_billed_unit_only(): void
+    {
+        // 120 TON billed (its Feet figure is only an estimate — never counted), plus 500 Feet billed.
+        $this->import()->assertCreated();
+        $this->import(['unit' => 'feet', 'ton' => null, 'feet' => 500, 'price_per_feet' => 90])->assertCreated();
+        // Exports 10 TON of 3/4 and 200 Feet of Dust.
+        $this->export()->assertCreated();
+
+        $p34 = $this->stockOf($this->p34->id);
+        $this->assertEquals(['imported' => 120, 'exported' => 10, 'available' => 110], $p34['ton']);
+        $this->assertEquals(['imported' => 500, 'exported' => 0, 'available' => 500], $p34['feet']);
+
+        $dust = $this->stockOf($this->dust->id);
+        $this->assertEquals(['imported' => 0, 'exported' => 200, 'available' => -200], $dust['feet']);
+        $this->assertEquals(['imported' => 0, 'exported' => 0, 'available' => 0], $dust['ton']);
+    }
+
+    public function test_stock_follows_edits_and_cancellations(): void
+    {
+        $importId = $this->import()->json('id');
+        $exportId = $this->export()->json('id');
+
+        $this->putJson("/api/traders/imports/{$importId}", ['date' => '2026-12-01', 'boat_name' => 'MV Sonar Tori', 'product_id' => $this->dust->id, 'unit' => 'ton', 'ton' => 50, 'price_per_ton' => 2500])->assertOk();
+        $this->assertSame(0.0, (float) $this->stockOf($this->p34->id)['ton']['imported']);
+        $this->assertSame(50.0, (float) $this->stockOf($this->dust->id)['ton']['imported']);
+
+        $this->deleteJson("/api/traders/exports/{$exportId}", ['reason' => 'Order cancelled'])->assertNoContent();
+        $this->assertSame(0.0, (float) $this->stockOf($this->p34->id)['ton']['exported']);
+
+        $this->deleteJson("/api/traders/imports/{$importId}", ['reason' => 'Wrong boat'])->assertNoContent();
+        $this->assertSame(0.0, (float) $this->stockOf($this->dust->id)['ton']['imported']);
+    }
+
+    public function test_imports_need_a_product_and_old_ones_without_one_are_reported_as_unassigned(): void
+    {
+        $this->import(['product_id' => null])->assertStatus(422)->assertJsonValidationErrors('product_id');
+
+        $id = $this->import()->json('id');
+        $this->traders(fn () => TraderImport::whereKey($id)->update(['product_id' => null]));
+        $stock = $this->getJson('/api/traders/bootstrap')->json('stock');
+        $this->assertEquals(['ton' => 120, 'feet' => 0, 'count' => 1], $stock['unassigned']);
+        $this->assertCount(5, $stock['products']);
     }
 }

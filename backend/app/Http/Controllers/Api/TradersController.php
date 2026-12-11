@@ -15,6 +15,7 @@ use App\Models\TraderMoneyReceipt;
 use App\Models\Transaction;
 use App\Services\AuditLogger;
 use App\Services\Traders\TradersSettings;
+use App\Services\Traders\TradersStockService;
 use App\Support\AuditEntity;
 use Illuminate\Http\Request;
 
@@ -30,6 +31,7 @@ class TradersController extends Controller
     public function __construct(
         private TradersSettings $settings,
         private AuditLogger $audit,
+        private TradersStockService $stock,
     ) {}
 
     public function bootstrap()
@@ -47,6 +49,7 @@ class TradersController extends Controller
             'exports' => TraderExport::with(['items', 'customer', 'ledgerEntries'])->orderByDesc('date')->orderByDesc('id')
                 ->get()->each->makeHidden('ledgerEntries'),
             'moneyReceipts' => TraderMoneyReceipt::orderByDesc('date')->orderByDesc('id')->get(),
+            'stock' => $this->stock->summary(),
         ]);
     }
 

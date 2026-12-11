@@ -47,7 +47,8 @@ function TabsList({ children, className }: { children: React.ReactNode; classNam
     <div
       role="tablist"
       className={cn(
-        'inline-flex items-center gap-1 rounded-lg border border-border bg-secondary/50 p-1',
+        // Scrolls sideways on a phone rather than pushing the page wider.
+        'inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-lg border border-border bg-secondary/50 p-1',
         className,
       )}
     >
@@ -75,7 +76,7 @@ function TabsTrigger({
       aria-selected={active}
       onClick={() => ctx.setValue(value)}
       className={cn(
-        'rounded-md px-3 py-1.5 text-[0.8125rem] font-medium transition-colors',
+        'shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-[0.8125rem] font-medium transition-colors',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
         active
           ? 'bg-card text-foreground shadow-card'

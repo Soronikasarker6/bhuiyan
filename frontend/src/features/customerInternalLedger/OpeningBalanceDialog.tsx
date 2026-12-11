@@ -110,7 +110,7 @@ export function OpeningBalanceDialog({
         />
       }
     >
-      <form onSubmit={submit} noValidate className="min-w-[20rem] max-w-[25rem] space-y-3.5 p-1">
+      <form onSubmit={submit} noValidate className="w-full sm:min-w-[20rem] max-w-[25rem] space-y-3.5 p-1">
         <p className="rounded-lg border border-border bg-secondary/40 px-3 py-2 text-2xs leading-relaxed text-muted-foreground">
           This is the starting position for <span className="font-medium text-foreground">{customerName}</span> in
           your private book only. It does not change their due, their advance, or anything on the Customers or Cash In

@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input, Textarea } from '@/components/ui/input'
 import { DatePicker } from '@/components/ui/date-picker'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import type { Account, TraderImport, TraderUnit } from '@/types'
+import type { Account, Product, TraderImport, TraderUnit } from '@/types'
 import type { ImportInput } from '@/services/api/tradersService'
 import { formatCurrency, todayISO } from '@/utils/format'
 import { fromRecord, initialTonFeet, toPayload, UNIT_LABEL, type TonFeetState } from '@/utils/tonFeet'
@@ -27,6 +27,7 @@ export function ImportForm({
   open,
   editing,
   accounts,
+  products,
   feetPerTon,
   defaultUnit,
   onSubmit,
@@ -36,6 +37,7 @@ export function ImportForm({
   open: boolean
   editing: TraderImport | null
   accounts: Account[]
+  products: Product[]
   feetPerTon: number
   defaultUnit: TraderUnit
   onSubmit: (input: ImportInput) => Promise<boolean>
@@ -43,6 +45,7 @@ export function ImportForm({
 }) {
   const [date, setDate] = useState(todayISO())
   const [boat, setBoat] = useState('')
+  const [productId, setProductId] = useState('')
   const [qty, setQty] = useState<TonFeetState>(initialTonFeet(defaultUnit))
   const [priceTon, setPriceTon] = useState('')
   const [priceFeet, setPriceFeet] = useState('')
@@ -56,6 +59,7 @@ export function ImportForm({
   const reset = () => {
     setDate(todayISO())
     setBoat('')
+    setProductId('')
     setQty(initialTonFeet(defaultUnit))
     setPriceTon('')
     setPriceFeet('')
@@ -75,6 +79,7 @@ export function ImportForm({
     }
     setDate(editing.date)
     setBoat(editing.boatName)
+    setProductId(editing.productId ?? '')
     setQty(fromRecord(editing))
     setPriceTon(editing.pricePerTon != null ? String(editing.pricePerTon) : '')
     setPriceFeet(editing.pricePerFeet != null ? String(editing.pricePerFeet) : '')
@@ -93,6 +98,7 @@ export function ImportForm({
   const validate = () => {
     const next: Record<string, string> = {}
     if (!boat.trim()) next.boat = 'Enter the boat name'
+    if (!productId) next.product = 'Choose the product'
     if (!(Number(qty.quantity) > 0)) next.qty = `Enter the quantity in ${UNIT_LABEL[qty.unit]}`
     if (!(price >= 0) || (qty.unit === 'ton' ? priceTon : priceFeet) === '') next.price = `Enter the price per ${UNIT_LABEL[qty.unit]}`
     if (paidNumber < 0) next.paid = 'Paid amount cannot be negative'
@@ -109,6 +115,7 @@ export function ImportForm({
     const ok = await onSubmit({
       date,
       boat_name: boat.trim(),
+      product_id: productId,
       ...toPayload(qty),
       price_per_ton: priceTon === '' ? null : Number(priceTon),
       price_per_feet: priceFeet === '' ? null : Number(priceFeet),
@@ -125,7 +132,7 @@ export function ImportForm({
   // A new import with anything typed, or a correction with a reason typed, is worth a prompt before it is thrown away.
   const dirty = editing
     ? reason.trim() !== ''
-    : Boolean(boat.trim() || qty.quantity || priceTon || priceFeet || paid || notes.trim())
+    : Boolean(boat.trim() || productId || qty.quantity || priceTon || priceFeet || paid || notes.trim())
 
   const requestClose = () => {
     if (busy) return
@@ -164,21 +171,36 @@ export function ImportForm({
 
   return (
     <>
-    <section ref={cardRef} className="scroll-mt-4 rounded-xl border border-border bg-card shadow-card">
+    <section ref={cardRef} className="scroll-mt-4 min-w-0 rounded-xl border border-border bg-card shadow-card">
       <header className="border-b border-border px-4 py-3">
         <h2 className="text-[0.9375rem] font-semibold leading-tight tracking-tight">{editing ? `Correct import · ${editing.boatName}` : 'New import'}</h2>
       </header>
-      <div className="p-4">
+      <div className="p-3 sm:p-4">
       <p className="mb-5 px-1 text-sm text-muted-foreground">One unit is billed per import — the total uses that unit's price only.</p>
       <form onSubmit={submit} noValidate className="space-y-5 p-1">
         <section className={styles.formSection} aria-labelledby="imp-sec-info">
           <h3 id="imp-sec-info" className={styles.formSectionTitle}>Import information</h3>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <Field required label="Date" htmlFor="imp-date">
               <DatePicker id="imp-date" value={date} max={todayISO()} onChange={setDate} />
             </Field>
             <Field required label="Boat name" htmlFor="imp-boat" error={errors.boat}>
               <Input id="imp-boat" className={L} value={boat} placeholder="MV Sonar Tori" onChange={(e) => setBoat(e.target.value)} aria-invalid={Boolean(errors.boat)} />
+            </Field>
+            <Field required label="Product" htmlFor="imp-product" error={errors.product} hint={editing && !editing.productId ? 'Recorded before products were tracked — choose one' : undefined}>
+              <Select value={productId} onValueChange={setProductId}>
+                <SelectTrigger id="imp-product" className={L}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">Choose a product</SelectItem>
+                  {products.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>
+                      {p.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </Field>
           </div>
         </section>
@@ -252,7 +274,7 @@ export function ImportForm({
         <button type="submit" hidden />
       </form>
       </div>
-      <footer className="flex justify-end gap-2 border-t border-border px-4 py-3">
+      <footer className="flex flex-col-reverse gap-2 border-t border-border px-3 py-3 sm:flex-row sm:justify-end sm:px-4 [&>*]:w-full sm:[&>*]:w-auto">
               {(editing || dirty) && (
 <Button variant="ghost" onClick={requestClose} disabled={busy}>
                 Cancel

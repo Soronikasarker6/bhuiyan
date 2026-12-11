@@ -22,6 +22,12 @@ class TraderExportItem extends Model
         ];
     }
 
+    /** The invoice this line belongs to — absent when that invoice was cancelled (soft-deleted). */
+    public function export(): BelongsTo
+    {
+        return $this->belongsTo(TraderExport::class, 'trader_export_id');
+    }
+
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);

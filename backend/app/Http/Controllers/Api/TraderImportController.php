@@ -63,6 +63,8 @@ class TraderImportController extends Controller
         return $request->validate([
             'date' => ['required', 'date', 'before_or_equal:today'],
             'boat_name' => ['required', 'string', 'max:120'],
+            // Needed to count stock per product (imports made before this have none until edited).
+            'product_id' => ['required', CompanyRules::exists('products')],
             'unit' => ['required', 'in:ton,feet'],
             // The billed unit's quantity and price are required; the other
             // unit is optional (an actual measurement, or left to estimate).

@@ -169,7 +169,7 @@ export function InternalLedgerEntryDialog({
         />
       }
     >
-      <form onSubmit={submit} noValidate className="min-w-[21rem] max-w-[27rem] space-y-3.5 p-1">
+      <form onSubmit={submit} noValidate className="w-full sm:min-w-[21rem] max-w-[27rem] space-y-3.5 p-1">
         <Field label="Customer / Party" error={errors.customerId?.message} htmlFor="ilg-customer">
           <ComboBox
             id="ilg-customer"

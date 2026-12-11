@@ -136,7 +136,7 @@ export function AppLayout({ shell: shellId = 'industry' }: { shell?: ShellId } =
 
           <main
             key={location.pathname}
-            className="mx-auto max-w-[1400px] px-4 py-5 sm:px-6 sm:py-6"
+            className="mx-auto min-w-0 max-w-[1400px] overflow-x-clip px-3 py-4 sm:px-6 sm:py-6"
           >
             <Outlet />
           </main>

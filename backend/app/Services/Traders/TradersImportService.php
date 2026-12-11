@@ -103,6 +103,7 @@ class TradersImportService
         return $qty + [
             'date' => $p['date'],
             'boat_name' => trim($p['boat_name']),
+            'product_id' => $p['product_id'],
             'unit' => $p['unit'],
             'price_per_ton' => $p['price_per_ton'] ?? null,
             'price_per_feet' => $p['price_per_feet'] ?? null,

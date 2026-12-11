@@ -28,6 +28,7 @@ const EMPTY: TradersData = {
   imports: [],
   exports: [],
   moneyReceipts: [],
+  stock: { products: [], unassigned: { ton: 0, feet: 0, count: 0 } },
 }
 
 function errorMessage(error: unknown): string | undefined {

@@ -252,6 +252,8 @@ export function Header({ onOpenNav }: { onOpenNav: () => void }) {
           />
         )}
       </div>
+      {/* Phones: the page's actions (Export, …) get their own row instead of disappearing. */}
+      {actions && <div className="flex flex-wrap items-center justify-end gap-2 px-4 pb-2 sm:hidden">{actions}</div>}
     </header>
   )
 }
@@ -297,7 +299,7 @@ function NotificationBell({
         <DropdownMenu.Content
           align="end"
           sideOffset={8}
-          className="z-50 w-80 rounded-lg border border-border bg-popover p-1 shadow-pop animate-in fade-in-0 zoom-in-95"
+          className="z-50 w-[min(20rem,calc(100vw-1rem))] rounded-lg border border-border bg-popover p-1 shadow-pop animate-in fade-in-0 zoom-in-95"
         >
           <div className="flex items-center justify-between px-2.5 py-2">
             <p className="text-[0.8125rem] font-semibold">Needs attention</p>

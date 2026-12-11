@@ -161,11 +161,11 @@ export function ImportEntryForm({
   void open
   return (
     <>
-    <section className="mb-4 rounded-xl border border-border bg-card shadow-card">
+    <section className="mb-4 min-w-0 rounded-xl border border-border bg-card shadow-card">
       <header className="border-b border-border px-4 py-3">
         <h2 className="text-[0.9375rem] font-semibold leading-tight tracking-tight">New import entry</h2>
       </header>
-      <div className="p-4">
+      <div className="p-3 sm:p-4">
       <form onSubmit={submit} noValidate className="p-1">
         <p className="mb-4 text-xs text-muted-foreground">Weighbridge in, weighbridge out — net weight is worked out for you.</p>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -291,7 +291,7 @@ export function ImportEntryForm({
         )}
       </form>
       </div>
-      <footer className="flex justify-end gap-2 border-t border-border px-4 py-3">
+      <footer className="flex flex-col-reverse gap-2 border-t border-border px-3 py-3 sm:flex-row sm:justify-end sm:px-4 [&>*]:w-full sm:[&>*]:w-auto">
               {isDirty && (<Button variant="ghost" onClick={requestClose} disabled={isSubmitting}>
                 Cancel
               </Button>)}
