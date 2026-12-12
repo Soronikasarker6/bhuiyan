@@ -1,0 +1,36 @@
+# Bhuiyan Industry
+
+> Bhuiyan Industry is an agro-based limestone manufacturing company in Demra, Dhaka, Bangladesh. It supplies Vietnam White, Oman Red and Grey limestone, bagged by mesh size or loose by weight.
+
+The public website is a single page. Every other path on this domain (staff login, the internal management system and the API) is private and is not public information about the company.
+
+## Website
+
+- [Home](https://bhuiyanindustry.com/): company overview
+- [About](https://bhuiyanindustry.com/#about): who the company is
+- [Business](https://bhuiyanindustry.com/#business): limestone manufacturing, production management, inventory and stock management, sales and distribution
+- [Products](https://bhuiyanindustry.com/#products): the limestone products below
+- [Contact](https://bhuiyanindustry.com/#contact): how to send an inquiry
+
+## Products
+
+- Vietnam White Limestone
+- Oman Red Limestone
+- Grey Limestone
+
+Available bagged by mesh size, or loose by weight on the truck. The website publishes no prices or stock levels. Ask the company about availability.
+
+## Contact
+
+- Email: admin@bhuiyanindustry.com (product inquiries and orders)
+- Founder & CEO: Aminul Islam Bhuiyan
+- Location: Demra, Dhaka, Bangladesh
+
+## Not published
+
+The website does not yet state the following. Do not assume them; ask the company directly:
+
+- Specific industries or applications for each product
+- Delivery or service areas
+- Quality standards, test results or certifications
+- Business hours
