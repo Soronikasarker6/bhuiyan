@@ -66,6 +66,8 @@ export function ExportForm({
 }) {
   const [date, setDate] = useState(todayISO())
   const [customerId, setCustomerId] = useState('')
+  const [nvNo, setNvNo] = useState('')
+  const [truckNo, setTruckNo] = useState('')
   const [lines, setLines] = useState<Line[]>([newLine(defaultUnit)])
   const [paid, setPaid] = useState('')
   const [accountId, setAccountId] = useState(NO_ACCOUNT)
@@ -83,6 +85,8 @@ export function ExportForm({
   const reset = () => {
     setDate(todayISO())
     setCustomerId('')
+    setNvNo('')
+    setTruckNo('')
     setLines([newLine(defaultUnit)])
     setPaid('')
     setAccountId(NO_ACCOUNT)
@@ -98,6 +102,9 @@ export function ExportForm({
     }
     setDate(editing.date)
     setCustomerId(editing.customerId)
+    // Loaded from the record, so saving an edit never clears them by accident.
+    setNvNo(editing.nvNo ?? '')
+    setTruckNo(editing.truckNo ?? '')
     setLines(editing.items.map((i) => ({ key: nextKey++, productId: i.productId, qty: fromRecord(i), rate: String(i.rate), rateTouched: true })))
     setPaid(editing.paidAmount ? String(editing.paidAmount) : '')
     setAccountId(editing.paidAccountId ?? NO_ACCOUNT)
@@ -134,6 +141,8 @@ export function ExportForm({
     const ok = await onSubmit({
       date,
       customer_id: customerId,
+      nv_no: nvNo.trim() || null,
+      truck_no: truckNo.trim() || null,
       items: lines.map((l) => ({ product_id: l.productId, ...toPayload(l.qty), rate: Number(l.rate) })),
       paid_amount: paidNumber,
       paid_account_id: paidNumber > 0 ? accountId : null,
@@ -148,7 +157,7 @@ export function ExportForm({
   // A new invoice with anything typed, or a correction with a reason typed, is worth a prompt before it is thrown away.
   const dirty = editing
     ? reason.trim() !== ''
-    : Boolean(customerId || paid || notes.trim() || lines.length > 1 || lines.some((l) => l.productId || l.qty.quantity || l.rate))
+    : Boolean(customerId || nvNo.trim() || truckNo.trim() || paid || notes.trim() || lines.length > 1 || lines.some((l) => l.productId || l.qty.quantity || l.rate))
 
   const requestClose = () => {
     if (busy) return
@@ -207,6 +216,14 @@ export function ExportForm({
             </Field>
             <Field label="Invoice no." htmlFor="exp-invoice" hint={editing ? undefined : 'Assigned when saved'}>
               <Input id="exp-invoice" value={editing ? editing.invoiceNo : invoiceNo} readOnly tabIndex={-1} className="h-10 text-base bg-secondary/40 font-mono text-muted-foreground" />
+            </Field>
+          </div>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <Field label="NV No. (optional)" htmlFor="exp-nv">
+              <Input id="exp-nv" className="h-10 text-base" value={nvNo} maxLength={60} placeholder="e.g. NV-7781" onChange={(e) => setNvNo(e.target.value)} />
+            </Field>
+            <Field label="Truck No. (optional)" htmlFor="exp-truck">
+              <Input id="exp-truck" className="h-10 text-base" value={truckNo} maxLength={40} placeholder="e.g. DHA-1234" onChange={(e) => setTruckNo(e.target.value)} />
             </Field>
           </div>
         </section>
@@ -326,7 +343,7 @@ export function ExportForm({
           </div>
 
           <Field label="Notes (optional)" htmlFor="exp-notes">
-            <Textarea id="exp-notes" rows={3} className="text-base" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Truck, delivery point, anything worth noting on the invoice" />
+            <Textarea id="exp-notes" rows={3} className="text-base" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Delivery point, anything worth noting on the invoice" />
           </Field>
           {editing && (
             <Field label="Reason for the correction (optional)" htmlFor="exp-reason" hint="Kept in the audit history.">

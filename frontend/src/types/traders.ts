@@ -37,6 +37,9 @@ export interface TraderImport extends TraderQuantity {
   boatName: string
   /** Null only on imports recorded before products were tracked. */
   productId?: ID | null
+  /** Optional; null on records saved without one. */
+  nvNo?: string | null
+  truckNo?: string | null
   pricePerTon: number | null
   pricePerFeet: number | null
   total: number
@@ -60,6 +63,9 @@ export interface TraderExport {
   invoiceNo: string
   date: ISODate
   customerId: ID
+  /** Optional; null on records saved without one. */
+  nvNo?: string | null
+  truckNo?: string | null
   total: number
   paidAmount: number
   paidAccountId: ID | null

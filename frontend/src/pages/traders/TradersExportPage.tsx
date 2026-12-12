@@ -68,7 +68,7 @@ export default function TradersExportPage() {
           (customerFilter === ALL || e.customerId === customerFilter) &&
           (productFilter === ALL || e.items.some((i) => i.productId === productFilter)) &&
           (unitFilter === ALL || e.items.some((i) => i.unit === unitFilter)) &&
-          (!invoiceSearch.trim() || e.invoiceNo.toLowerCase().includes(invoiceSearch.trim().toLowerCase())),
+          (!invoiceSearch.trim() || [e.invoiceNo, e.nvNo, e.truckNo].some((v) => (v ?? '').toLowerCase().includes(invoiceSearch.trim().toLowerCase()))),
       ),
     [data.exports, from, to, customerFilter, productFilter, unitFilter, invoiceSearch],
   )
@@ -83,7 +83,7 @@ export default function TradersExportPage() {
     customerFilter !== ALL ? customerName(customerFilter) : null,
     productFilter !== ALL ? productName(productFilter) : null,
     unitFilter !== ALL ? `billed in ${unitFilter === 'ton' ? 'TON' : 'Feet'}` : null,
-    invoiceSearch.trim() ? `invoice “${invoiceSearch.trim()}”` : null,
+    invoiceSearch.trim() ? `“${invoiceSearch.trim()}”` : null,
   ].filter(Boolean).join(' · ')
   const report = () => exportReport(filtered, data.customers, data.products, { rangeLabel: filterLabel, brand, footnote: data.settings.pdfFooterNote })
 
@@ -159,7 +159,7 @@ export default function TradersExportPage() {
           </Select>
           <div className="relative">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
-            <Input value={invoiceSearch} onChange={(e) => setInvoiceSearch(e.target.value)} placeholder="Invoice no." className="pl-8" aria-label="Search invoice number" />
+            <Input value={invoiceSearch} onChange={(e) => setInvoiceSearch(e.target.value)} placeholder="Invoice, NV or truck no." className="pl-8" aria-label="Search invoice number, NV No. or Truck No." />
           </div>
           {filtersActive && (
             <Button variant="ghost" size="sm" onClick={() => { setFrom(''); setTo(''); setCustomerFilter(ALL); setProductFilter(ALL); setUnitFilter(ALL); setInvoiceSearch('') }}>
@@ -178,6 +178,8 @@ export default function TradersExportPage() {
                 <TableHead>Invoice</TableHead>
                 <TableHead>Date</TableHead>
                 <TableHead>Customer</TableHead>
+                <TableHead>NV No.</TableHead>
+                <TableHead>Truck No.</TableHead>
                 <TableHead>Items</TableHead>
                 <TableHead numeric>Total</TableHead>
                 <TableHead numeric>Paid at sale</TableHead>
@@ -194,6 +196,8 @@ export default function TradersExportPage() {
                       <TableCell className="whitespace-nowrap font-mono text-xs font-medium">{e.invoiceNo}</TableCell>
                       <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(e.date)}</TableCell>
                       <TableCell className="font-medium">{customerName(e.customerId)}</TableCell>
+                      <TableCell className="whitespace-nowrap font-mono text-xs">{e.nvNo || <span className="text-muted-foreground">—</span>}</TableCell>
+                      <TableCell className="whitespace-nowrap font-mono text-xs">{e.truckNo || <span className="text-muted-foreground">—</span>}</TableCell>
                       <TableCell className="max-w-[16rem] truncate text-muted-foreground">
                         {e.items.length === 1 ? productName(e.items[0]!.productId) : `${e.items.length} items`}
                       </TableCell>
@@ -220,7 +224,7 @@ export default function TradersExportPage() {
                     {open && (
                       <TableRow className="hover:bg-transparent">
                         <TableCell />
-                        <TableCell colSpan={7} className="bg-secondary/30 p-3">
+                        <TableCell colSpan={9} className="bg-secondary/30 p-3">
                           <ul className="space-y-1 text-[0.8125rem]">
                             {e.items.map((item) => (
                               <li key={item.id} className="flex flex-wrap items-baseline justify-between gap-2">

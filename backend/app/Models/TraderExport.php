@@ -17,7 +17,7 @@ class TraderExport extends Model
 {
     use BelongsToCompany, SoftDeletes;
 
-    protected $fillable = ['invoice_no', 'date', 'customer_id', 'total', 'notes', 'voided_by_user_id', 'void_reason'];
+    protected $fillable = ['invoice_no', 'date', 'customer_id', 'nv_no', 'truck_no', 'total', 'notes', 'voided_by_user_id', 'void_reason'];
 
     protected $appends = ['paid_amount', 'paid_account_id'];
 

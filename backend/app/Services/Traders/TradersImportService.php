@@ -110,7 +110,27 @@ class TradersImportService
             'total' => round(TonFeet::billed($p['unit'], $qty) * $price, 2),
             'feet_per_ton' => $factor,
             'notes' => $p['notes'] ?? null,
-        ];
+        ] + self::references($p);
+    }
+
+    /**
+     * NV No. / Truck No. — optional. Only the keys the request sends are
+     * written, so an edit from a client that leaves them out never clears
+     * them; an empty value clears on purpose.
+     *
+     * @return array<string, string|null>
+     */
+    public static function references(array $p): array
+    {
+        $out = [];
+        foreach (['nv_no', 'truck_no'] as $key) {
+            if (array_key_exists($key, $p)) {
+                $value = trim((string) ($p[$key] ?? ''));
+                $out[$key] = $value === '' ? null : $value;
+            }
+        }
+
+        return $out;
     }
 
     /** Adds, updates or voids the linked Cash Out so it always matches "paid now". */

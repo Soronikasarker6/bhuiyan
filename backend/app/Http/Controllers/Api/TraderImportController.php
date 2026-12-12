@@ -25,7 +25,14 @@ class TraderImportController extends Controller
             $query->where('date', '<=', $request->string('to'));
         }
         if ($request->filled('search')) {
-            $query->where('boat_name', 'like', '%'.$request->string('search').'%');
+            $needle = '%'.$request->string('search').'%';
+            $query->where(fn ($q) => $q->where('boat_name', 'like', $needle)->orWhere('reference_no', 'like', $needle)
+                ->orWhere('nv_no', 'like', $needle)->orWhere('truck_no', 'like', $needle));
+        }
+        foreach (['nv_no', 'truck_no'] as $key) {
+            if ($request->filled($key)) {
+                $query->where($key, 'like', '%'.$request->string($key).'%');
+            }
         }
 
         return $query->get();
@@ -65,6 +72,8 @@ class TraderImportController extends Controller
             'boat_name' => ['required', 'string', 'max:120'],
             // Needed to count stock per product (imports made before this have none until edited).
             'product_id' => ['required', CompanyRules::exists('products')],
+            'nv_no' => ['nullable', 'string', 'max:60'],
+            'truck_no' => ['nullable', 'string', 'max:40'],
             'unit' => ['required', 'in:ton,feet'],
             // The billed unit's quantity and price are required; the other
             // unit is optional (an actual measurement, or left to estimate).
