@@ -44,7 +44,7 @@ class TradersExportService
                 'customer_id' => $payload['customer_id'],
                 'total' => 0,
                 'notes' => $payload['notes'] ?? null,
-            ]);
+            ] + TradersImportService::references($payload));
             $this->writeItems($export, $payload['items'], null);
             $this->writeLedger($export, $payload);
 
@@ -66,7 +66,7 @@ class TradersExportService
             // Lines keep the factor they were recorded with — changing
             // Settings later never rewrites an invoice.
             $factor = $export->items()->value('feet_per_ton');
-            $export->update(['date' => $payload['date'], 'customer_id' => $payload['customer_id'], 'notes' => $payload['notes'] ?? null]);
+            $export->update(['date' => $payload['date'], 'customer_id' => $payload['customer_id'], 'notes' => $payload['notes'] ?? null] + TradersImportService::references($payload));
             $export->items()->delete();
             $this->writeItems($export, $payload['items'], $factor !== null ? (float) $factor : null);
             $this->writeLedger($export->fresh(), $payload, $reason);

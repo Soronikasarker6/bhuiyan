@@ -46,6 +46,8 @@ export function ImportForm({
   const [date, setDate] = useState(todayISO())
   const [boat, setBoat] = useState('')
   const [productId, setProductId] = useState('')
+  const [nvNo, setNvNo] = useState('')
+  const [truckNo, setTruckNo] = useState('')
   const [qty, setQty] = useState<TonFeetState>(initialTonFeet(defaultUnit))
   const [priceTon, setPriceTon] = useState('')
   const [priceFeet, setPriceFeet] = useState('')
@@ -60,6 +62,8 @@ export function ImportForm({
     setDate(todayISO())
     setBoat('')
     setProductId('')
+    setNvNo('')
+    setTruckNo('')
     setQty(initialTonFeet(defaultUnit))
     setPriceTon('')
     setPriceFeet('')
@@ -80,6 +84,9 @@ export function ImportForm({
     setDate(editing.date)
     setBoat(editing.boatName)
     setProductId(editing.productId ?? '')
+    // Loaded from the record, so saving an edit never clears them by accident.
+    setNvNo(editing.nvNo ?? '')
+    setTruckNo(editing.truckNo ?? '')
     setQty(fromRecord(editing))
     setPriceTon(editing.pricePerTon != null ? String(editing.pricePerTon) : '')
     setPriceFeet(editing.pricePerFeet != null ? String(editing.pricePerFeet) : '')
@@ -116,6 +123,8 @@ export function ImportForm({
       date,
       boat_name: boat.trim(),
       product_id: productId,
+      nv_no: nvNo.trim() || null,
+      truck_no: truckNo.trim() || null,
       ...toPayload(qty),
       price_per_ton: priceTon === '' ? null : Number(priceTon),
       price_per_feet: priceFeet === '' ? null : Number(priceFeet),
@@ -132,7 +141,7 @@ export function ImportForm({
   // A new import with anything typed, or a correction with a reason typed, is worth a prompt before it is thrown away.
   const dirty = editing
     ? reason.trim() !== ''
-    : Boolean(boat.trim() || productId || qty.quantity || priceTon || priceFeet || paid || notes.trim())
+    : Boolean(boat.trim() || productId || nvNo.trim() || truckNo.trim() || qty.quantity || priceTon || priceFeet || paid || notes.trim())
 
   const requestClose = () => {
     if (busy) return
@@ -201,6 +210,14 @@ export function ImportForm({
                   ))}
                 </SelectContent>
               </Select>
+            </Field>
+          </div>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <Field label="NV No. (optional)" htmlFor="imp-nv">
+              <Input id="imp-nv" className={L} value={nvNo} maxLength={60} placeholder="e.g. NV-7781" onChange={(e) => setNvNo(e.target.value)} />
+            </Field>
+            <Field label="Truck No. (optional)" htmlFor="imp-truck">
+              <Input id="imp-truck" className={L} value={truckNo} maxLength={40} placeholder="e.g. DHA-1234" onChange={(e) => setTruckNo(e.target.value)} />
             </Field>
           </div>
         </section>

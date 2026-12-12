@@ -383,4 +383,47 @@ class TradersImportExportTest extends TestCase
         $this->assertEquals(['ton' => 120, 'feet' => 0, 'count' => 1], $stock['unassigned']);
         $this->assertCount(5, $stock['products']);
     }
+
+    // ------------------------------------------------------------ NV No. / Truck No.
+
+    public function test_import_nv_and_truck_no_are_optional_saved_kept_on_edit_and_searchable(): void
+    {
+        // Optional: an import saves without them.
+        $plain = $this->import()->assertCreated()->assertJsonPath('nv_no', null)->assertJsonPath('truck_no', null)->json('id');
+
+        $id = $this->import(['boat_name' => 'MV Padma', 'nv_no' => ' NV-7781 ', 'truck_no' => 'DHA-1234'])
+            ->assertCreated()->assertJsonPath('nv_no', 'NV-7781')->assertJsonPath('truck_no', 'DHA-1234')->json('id');
+
+        // An edit that does not send them keeps them.
+        $edit = ['date' => '2026-12-01', 'boat_name' => 'MV Padma', 'product_id' => $this->p34->id, 'unit' => 'ton', 'ton' => 90, 'price_per_ton' => 2500];
+        $this->putJson("/api/traders/imports/{$id}", $edit)->assertOk()->assertJsonPath('nv_no', 'NV-7781')->assertJsonPath('truck_no', 'DHA-1234');
+        // Sending a new value changes it; an empty value clears it on purpose.
+        $this->putJson("/api/traders/imports/{$id}", $edit + ['nv_no' => 'NV-9000', 'truck_no' => ''])->assertOk()
+            ->assertJsonPath('nv_no', 'NV-9000')->assertJsonPath('truck_no', null);
+
+        $this->assertSame([$id], collect($this->getJson('/api/traders/imports?search=nv-90')->assertOk()->json())->pluck('id')->all());
+        $this->assertSame([$id], collect($this->getJson('/api/traders/imports?nv_no=9000')->json())->pluck('id')->all());
+        $this->putJson("/api/traders/imports/{$plain}", $edit + ['truck_no' => 'CTG-55'])->assertOk();
+        $this->assertSame([$plain], collect($this->getJson('/api/traders/imports?truck_no=ctg')->json())->pluck('id')->all());
+
+        $this->import(['nv_no' => str_repeat('9', 61)])->assertStatus(422)->assertJsonValidationErrors('nv_no');
+    }
+
+    public function test_export_nv_and_truck_no_are_optional_saved_kept_on_edit_and_searchable(): void
+    {
+        $this->export()->assertCreated()->assertJsonPath('nv_no', null)->assertJsonPath('truck_no', null);
+        $id = $this->export(['nv_no' => 'NV-4410', 'truck_no' => 'DHA-9876'])->assertCreated()
+            ->assertJsonPath('nv_no', 'NV-4410')->assertJsonPath('truck_no', 'DHA-9876')->json('id');
+
+        $edit = ['date' => '2026-12-02', 'customer_id' => $this->customer->id, 'items' => [['product_id' => $this->p34->id, 'unit' => 'ton', 'ton' => 5, 'rate' => 3000]]];
+        $this->putJson("/api/traders/exports/{$id}", $edit)->assertOk()->assertJsonPath('nv_no', 'NV-4410')->assertJsonPath('truck_no', 'DHA-9876');
+        $this->putJson("/api/traders/exports/{$id}", $edit + ['nv_no' => null])->assertOk()->assertJsonPath('nv_no', null)->assertJsonPath('truck_no', 'DHA-9876');
+
+        $this->assertSame([$id], collect($this->getJson('/api/traders/exports?search=dha-98')->assertOk()->json())->pluck('id')->all());
+        $this->assertSame([$id], collect($this->getJson('/api/traders/exports?truck_no=9876')->json())->pluck('id')->all());
+        // The Traders bootstrap (what the pages load) carries both fields.
+        $row = collect($this->getJson('/api/traders/bootstrap')->assertOk()->json('exports'))->firstWhere('id', $id);
+        $this->assertNull($row['nv_no']);
+        $this->assertSame('DHA-9876', $row['truck_no']);
+    }
 }

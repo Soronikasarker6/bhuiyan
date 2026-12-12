@@ -45,6 +45,8 @@ export interface ImportInput {
   date: string
   boat_name: string
   product_id: ID
+  nv_no?: string | null
+  truck_no?: string | null
   unit: TraderUnit
   ton: number | null
   feet: number | null
@@ -69,6 +71,8 @@ export interface ExportLineInput {
 export interface ExportInput {
   date: string
   customer_id: ID
+  nv_no?: string | null
+  truck_no?: string | null
   items: ExportLineInput[]
   paid_amount: number
   paid_account_id: ID | null

@@ -175,4 +175,24 @@ describe('Traders report figures', () => {
     expect(p.footnote).toContain('Paid at sale: ৳ 20,000 · Balance: ৳ 34,000')
     expect(invoicePayload(exports[1]!, customers[1], products, { brand: opts.brand }).footnote).toContain('Amount due: ৳ 15,000')
   })
+
+  it('NV No. and Truck No. appear in the import, export and invoice exports, with — when not recorded', () => {
+    const imp2 = [{ ...imports[0]!, nvNo: 'NV-7781', truckNo: 'DHA-1234' }, imports[1]!]
+    const ir = importReport(imp2, opts)
+    expect(ir.columns.map((c) => c.label)).toEqual(expect.arrayContaining(['NV No.', 'Truck No.']))
+    expect(ir.rows[0]).toMatchObject({ nv: 'NV-7781', truck: 'DHA-1234' })
+    expect(ir.rows[1]).toMatchObject({ nv: '—', truck: '—' })
+    expect(printPayloadToCsv(ir)).toContain('"NV No.","Truck No."')
+    expect(printPayloadToCsv(ir)).toContain('"NV-7781","DHA-1234"')
+
+    const exp2 = [{ ...exports[0]!, nvNo: 'NV-4410', truckNo: null }, ...exports.slice(1)]
+    const er = exportReport(exp2, customers, products, opts)
+    // One row per line, each carrying its invoice's numbers.
+    expect(er.rows.filter((r) => r.nv === 'NV-4410')).toHaveLength(exports[0]!.items.length)
+    expect(er.rows.every((r) => r.truck === '—')).toBe(true)
+
+    const inv = invoicePayload(exp2[0]!, customers[0], products, { brand: opts.brand })
+    expect(inv.meta).toEqual(expect.arrayContaining([{ label: 'NV No.', value: 'NV-4410' }, { label: 'Truck No.', value: '—' }]))
+  })
 })
+

@@ -27,6 +27,15 @@ class TraderExportController extends Controller
         if ($request->filled('customer_id')) {
             $query->where('customer_id', $request->integer('customer_id'));
         }
+        if ($request->filled('search')) {
+            $needle = '%'.$request->string('search').'%';
+            $query->where(fn ($q) => $q->where('invoice_no', 'like', $needle)->orWhere('nv_no', 'like', $needle)->orWhere('truck_no', 'like', $needle));
+        }
+        foreach (['nv_no', 'truck_no'] as $key) {
+            if ($request->filled($key)) {
+                $query->where($key, 'like', '%'.$request->string($key).'%');
+            }
+        }
         if ($request->filled('product_id')) {
             $query->whereHas('items', fn ($q) => $q->where('product_id', $request->integer('product_id')));
         }
@@ -76,6 +85,8 @@ class TraderExportController extends Controller
         return $request->validate([
             'date' => ['required', 'date', 'before_or_equal:today'],
             'customer_id' => ['required', CompanyRules::exists('customers')],
+            'nv_no' => ['nullable', 'string', 'max:60'],
+            'truck_no' => ['nullable', 'string', 'max:40'],
             'notes' => ['nullable', 'string', 'max:1000'],
             'paid_amount' => ['nullable', 'numeric', 'min:0'],
             // An account is needed exactly when something was paid now.
