@@ -16,7 +16,10 @@ class TraderMoneyReceiptController extends Controller
 
     public function index()
     {
-        return TraderMoneyReceipt::with('cashTransaction:id,trader_money_receipt_id,reference')->orderByDesc('date')->orderByDesc('id')->get();
+        // `reference` (TX-000123) is not a column — Transaction appends it from
+        // the id — so only real columns are selected; asking MySQL for
+        // `reference` fails the whole request ("Unknown column").
+        return TraderMoneyReceipt::with('cashTransaction:id,trader_money_receipt_id')->orderByDesc('date')->orderByDesc('id')->get();
     }
 
     public function nextNo(Request $request)

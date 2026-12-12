@@ -68,6 +68,11 @@ class IndustryMoneyReceiptTest extends TestCase
         $this->postJson("/api/money-receipts/{$id}/post", ['account_id' => $this->bank->id, 'date' => '2026-12-10'])->assertStatus(422);
         $this->assertSame(1, $this->industry(fn () => Transaction::count()));
         $this->assertSame(-3000.0, $this->balance());
+        // The register lists the posted Cash In with its TX reference (computed from the id, not a column).
+        $txId = $this->industry(fn () => Transaction::sole()->id);
+        $this->getJson('/api/money-receipts')->assertOk()
+            ->assertJsonPath('0.cash_transaction.id', $txId)
+            ->assertJsonPath('0.cash_transaction.reference', Transaction::referenceFor($txId));
 
         $this->postJson("/api/money-receipts/{$id}/bounce", ['reason' => 'Insufficient funds'])->assertOk()->assertJsonPath('status', 'bounced');
         $this->assertSame(0.0, $this->balance());
