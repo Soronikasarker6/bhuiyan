@@ -24,10 +24,25 @@ describe('paginate', () => {
     expect(pages.map((p) => p.totals)).toEqual([false, true])
   })
 
-  it('moves the balance and footer to their own page when they do not fit', () => {
+  it('never leaves the balance and footer alone on a page: the last row goes with them', () => {
     const pages = paginate({ top: 0, head: 20, rows: [80, 80], totals: 0, tail: 60 }, 200)
+    expect(pages).toEqual([
+      { top: true, rowStart: 0, rowEnd: 1, table: true, totals: false, tail: false },
+      { top: false, rowStart: 1, rowEnd: 2, table: true, totals: false, tail: true },
+    ])
+  })
+
+  it('carries the last row and the total row with the footer (a full one-page ledger)', () => {
+    // Letterhead + 9 rows + total + due box fit, but the footer does not.
+    const pages = paginate({ top: 100, head: 20, rows: Array(9).fill(80), totals: 25, tail: 90 }, 940)
+    expect(rowsOn(pages)).toEqual([[0, 8], [8, 9]])
+    expect(pages.map((p) => [p.table, p.totals, p.tail])).toEqual([[true, false, false], [true, true, true]])
+  })
+
+  it('puts the balance and footer on their own page only when one row would be left behind', () => {
+    const pages = paginate({ top: 0, head: 20, rows: [170], totals: 0, tail: 60 }, 200)
     expect(pages).toHaveLength(2)
-    expect(pages[1]).toEqual({ top: false, rowStart: 2, rowEnd: 2, table: false, totals: false, tail: true })
+    expect(pages[1]).toEqual({ top: false, rowStart: 1, rowEnd: 1, table: false, totals: false, tail: true })
   })
 
   it('still places a row taller than a whole page instead of looping', () => {
