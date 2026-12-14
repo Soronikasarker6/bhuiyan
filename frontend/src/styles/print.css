@@ -29,7 +29,10 @@
 .print-sheet th,
 .print-sheet td {
   border: 1px solid #999;
-  padding: calc(5px * var(--print-scale)) calc(8px * var(--print-scale));
+  /* Side padding shrinks faster than the text (scale squared): a wide report
+     (12 columns) gets back the width its padding took, so whole words still
+     fit, while a report printed at full size (scale 1) keeps 8px exactly. */
+  padding: calc(5px * var(--print-scale)) calc(8px * var(--print-scale) * var(--print-scale));
   /* Last resort when even the smallest scale is too wide: wrap a long word
      inside its cell rather than letting the column run off the page. Unlike
      `anywhere`, this does not shrink the measured minimum widths, so text is
@@ -81,6 +84,10 @@
   position: relative;
   width: 100%;
   height: 245mm;
+  /* The table's outer border is drawn half outside its box (collapsed
+     borders); without this sliver of room `overflow: hidden` cuts it off and
+     the last column prints with no right edge. */
+  padding: 0 1px;
   overflow: hidden;
   break-after: page;
   page-break-after: always;

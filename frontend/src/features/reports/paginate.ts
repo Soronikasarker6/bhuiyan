@@ -73,8 +73,22 @@ export function paginate(m: SheetMeasurements, pageHeight: number): PageSpec[] {
   }
 
   if (used + m.tail > pageHeight) {
-    pages.push(page)
-    page = { top: false, rowStart: n, rowEnd: n, table: false, totals: false, tail: true }
+    if (page.rowEnd - page.rowStart > 1) {
+      // Never print the balance and footer alone on a blank page: carry the
+      // last row (and the total row, if any) over with them, so the last page
+      // still shows part of the table.
+      const carried = page.rowEnd - 1
+      const totals = page.totals
+      page.rowEnd = carried
+      page.totals = false
+      pages.push(page)
+      page = { top: false, rowStart: carried, rowEnd: n, table: true, totals, tail: true }
+    } else {
+      // Only one row on this page: moving it would empty the page, so the
+      // balance and footer go on their own.
+      pages.push(page)
+      page = { top: false, rowStart: n, rowEnd: n, table: false, totals: false, tail: true }
+    }
   } else {
     page.tail = true
   }
