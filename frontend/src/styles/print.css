@@ -78,17 +78,20 @@
   pointer-events: none;
 }
 
-/* One printed page (see `paginate.ts`). A fixed height under every
-   browser's printable area, forced onto its own sheet. */
+/* One printed page (see `paginate.ts`). Planned to fit under every
+   browser's printable area, forced onto its own sheet.
+
+   `min-height`, never a fixed height with `overflow: hidden`: if a browser
+   lays rows out taller than they were measured (Safari wraps some text onto
+   an extra line), the page must run on to the next sheet rather than cut
+   the last rows or the Total row off the printout. */
 .print-page {
   position: relative;
   width: 100%;
-  height: 245mm;
+  min-height: 245mm;
   /* The table's outer border is drawn half outside its box (collapsed
-     borders); without this sliver of room `overflow: hidden` cuts it off and
-     the last column prints with no right edge. */
+     borders); this sliver of room keeps it on the page. */
   padding: 0 1px;
-  overflow: hidden;
   break-after: page;
   page-break-after: always;
 }
