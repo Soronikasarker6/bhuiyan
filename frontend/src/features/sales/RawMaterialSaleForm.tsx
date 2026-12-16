@@ -49,6 +49,10 @@ function buildSchema(availableTon: (productId: string) => number) {
         .number({ invalid_type_error: 'Enter the net weight in kg.' })
         .positive('Net weight must be more than zero.'),
       ratePerTon: z.coerce.number({ invalid_type_error: 'Enter the rate.' }).positive('Rate must be more than zero.'),
+      // Optional: '' means not entered. Recorded beside the sale — never part of its total.
+      transportCost: z
+        .union([z.literal(''), z.coerce.number({ invalid_type_error: 'Enter the transport cost, or leave it blank.' }).min(0, 'Cannot be negative.')])
+        .optional(),
       paidAtSale: z.coerce.number().min(0, 'Cannot be negative.').optional(),
       accountId: z.string().optional(),
       notes: z.string().max(300).optional(),
@@ -86,6 +90,8 @@ export type RawMaterialSaleValues = {
   /** Net weight in kg as entered at billing — becomes the line's billable ton. */
   netWeightKg: number
   ratePerTon: number
+  /** Optional, recorded beside the sale; '' (blank) means none. */
+  transportCost?: number
   paidAtSale?: number
   accountId?: string
   notes?: string
@@ -135,6 +141,7 @@ export function RawMaterialSaleForm({
     tareWeightKg: '' as unknown as number,
     netWeightKg: '' as unknown as number,
     ratePerTon: '' as unknown as number,
+    transportCost: '' as unknown as number,
     paidAtSale: '' as unknown as number,
     accountId: defaultAccountId,
     notes: '',
@@ -159,6 +166,7 @@ export function RawMaterialSaleForm({
   const productId = watch('productId')
   const accountId = watch('accountId')
   const paidAtSale = Number(watch('paidAtSale')) || 0
+  const transportCost = Number(watch('transportCost')) || 0
   const rate = Number(watch('ratePerTon')) || 0
 
   const netKg = Number(watch('netWeightKg')) || 0
@@ -322,6 +330,27 @@ export function RawMaterialSaleForm({
       </div>
 
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
+        <Field
+          label="Transport cost (৳, optional)"
+          error={errors.transportCost?.message}
+          htmlFor={`${idPrefix}-transport`}
+          hint="Kept separate — not added to the invoice total or due, and not posted to Cash & Bank."
+        >
+          <Controller
+            control={control}
+            name="transportCost"
+            render={({ field: f }) => (
+              <NumberInput
+                id={`${idPrefix}-transport`}
+                value={f.value as unknown as number}
+                onChange={f.onChange}
+                placeholder="0.00"
+                invalid={Boolean(errors.transportCost)}
+              />
+            )}
+          />
+        </Field>
+
         <Field label="Paid at sale (৳)" error={errors.paidAtSale?.message} htmlFor={`${idPrefix}-paid`} hint="Leave blank if this is fully on credit.">
           <Controller
             control={control}
@@ -360,7 +389,7 @@ export function RawMaterialSaleForm({
         </Field>
       </div>
 
-      <SaleTotalsSummary total={total} paidAtSale={paidAtSale} customerAdvance={customerAdvance(customerId)} />
+      <SaleTotalsSummary total={total} paidAtSale={paidAtSale} customerAdvance={customerAdvance(customerId)} transportCost={transportCost} />
 
       {editing ? (
         <div className="mt-4 flex justify-end gap-2">

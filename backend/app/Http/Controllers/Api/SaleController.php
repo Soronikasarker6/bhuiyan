@@ -155,6 +155,7 @@ class SaleController extends Controller
             'reversal_reason' => $sale->reversal_reason,
             'notes' => $sale->notes,
             'paid_at_sale' => (float) $sale->paid_at_sale,
+            'transport_cost' => $sale->transport_cost,
             'total_weight_ton' => $presented['total_weight_ton'],
             'total_amount' => $presented['total_amount'],
             'items' => collect($presented['items'])->map(fn (array $item) => [

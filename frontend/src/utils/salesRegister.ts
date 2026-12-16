@@ -1,6 +1,6 @@
 import type { PrintPayload } from '@/features/reports/PrintSheet'
 import type { ID, SaleItemRow, SaleSummary } from '@/types'
-import { formatCurrency, formatDate, formatNumber, formatTons } from '@/utils/format'
+import { formatCurrency, formatDate, formatNumber, formatTons, formatTransportCost } from '@/utils/format'
 import { SALE_STATUS_LABEL } from '@/constants/saleStatus'
 import { isRawMaterialSale, isReversedSale, SALE_TYPE_LABEL, saleTypeOf, standingSales } from '@/utils/sales'
 
@@ -17,6 +17,9 @@ import { isRawMaterialSale, isReversedSale, SALE_TYPE_LABEL, saleTypeOf, standin
  * to the whole invoice and cannot be split between its products, so they
  * are always whole-invoice figures, and `mixedInvoices` says when that
  * includes other products.
+ *
+ * Transport cost is a whole-invoice figure too, and is never part of Amount:
+ * it is printed once per invoice (on its first row) and totalled once.
  */
 
 /** One register row: an invoice line (or a bare invoice with no lines). */
@@ -57,6 +60,8 @@ export interface SalesRegisterTotals {
   /** Whole-invoice figures for the standing invoices. */
   paid: number
   due: number
+  /** Whole-invoice transport cost of the standing invoices — not part of `amount`. */
+  transport: number
   /** Standing invoices that also contain products other than the chosen one. */
   mixedInvoices: number
 }
@@ -73,6 +78,7 @@ export function salesRegisterTotals(sales: SaleSummary[], productId?: ID): Sales
     amount: lines.reduce((sum, line) => sum + (line.item?.amount ?? 0), 0),
     paid: standing.reduce((sum, sale) => sum + sale.amountPaid, 0),
     due: standing.reduce((sum, sale) => sum + sale.amountDue, 0),
+    transport: standing.reduce((sum, sale) => sum + (sale.transportCost ?? 0), 0),
     mixedInvoices: productId
       ? standing.filter((sale) => sale.items.some((item) => item.productId !== productId)).length
       : 0,
@@ -109,11 +115,14 @@ export function salesRegisterPayload(options: SalesRegisterOptions): PrintPayloa
     { key: 'ton', label: 'Billable TON', align: 'right' },
     ...(canViewRate ? [{ key: 'rate', label: 'Rate / Ton', align: 'right' as const }] : []),
     { key: 'amount', label: 'Amount', align: 'right' },
+    { key: 'transport', label: 'Transport', align: 'right' },
     { key: 'status', label: 'Status' },
   ]
 
-  const rows = lines.map(({ sale, item }) => {
+  const rows = lines.map(({ sale, item }, index) => {
     const bags = lineBags({ sale, item })
+    // Per invoice, not per line: on the invoice's first row only, so it is never repeated or summed twice.
+    const firstOfInvoice = index === 0 || lines[index - 1]!.sale.id !== sale.id
     return {
       invoice: sale.invoiceNo,
       date: formatDate(sale.date),
@@ -126,6 +135,7 @@ export function salesRegisterPayload(options: SalesRegisterOptions): PrintPayloa
       ton: item ? formatTons(item.weightTon) : '—',
       ...(canViewRate ? { rate: item ? formatCurrency(item.ratePerTon) : '—' } : {}),
       amount: item ? formatCurrency(item.amount) : '—',
+      transport: firstOfInvoice ? (sale.transportCost ? formatTransportCost(sale.transportCost) : '—') : '',
       // Reversed rows stay listed (as history) but are excluded from every total.
       status: isReversedSale(sale) ? 'Reversed (not counted)' : SALE_STATUS_LABEL[sale.status],
     }
@@ -143,6 +153,9 @@ export function salesRegisterPayload(options: SalesRegisterOptions): PrintPayloa
       ...(productName ? [{ label: 'Product', value: productName }] : []),
       { label: 'Invoices', value: String(totals.invoices) },
       { label: paidLabel, value: `${formatCurrency(totals.paid)} / ${formatCurrency(totals.due)}` },
+      ...(sales.some((sale) => sale.transportCost)
+        ? [{ label: 'Transport cost (not in Amount)', value: formatTransportCost(totals.transport) }]
+        : []),
     ],
     columns,
     rows,
@@ -151,9 +164,11 @@ export function salesRegisterPayload(options: SalesRegisterOptions): PrintPayloa
       bags: formatNumber(totals.bags),
       ton: formatTons(totals.ton),
       amount: formatCurrency(totals.amount),
+      transport: formatTransportCost(totals.transport),
     },
-    footnote: sales.some(isReversedSale)
-      ? 'Reversed invoices are listed for the record but are not counted in any total.'
-      : undefined,
+    footnote: [
+      sales.some(isReversedSale) ? 'Reversed invoices are listed for the record but are not counted in any total.' : null,
+      sales.some((sale) => sale.transportCost) ? 'Transport cost is shown once per invoice and is not included in Amount.' : null,
+    ].filter(Boolean).join(' ') || undefined,
   }
 }

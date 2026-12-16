@@ -26,6 +26,11 @@ use Illuminate\Support\Facades\DB;
  *
  *   Weight (Ton) = actualWeightTon ?? (Bags x BagKg / 1000)
  *   Amount       = Weight (Ton) x Rate/Ton
+ *
+ * Transport cost is optional and only recorded on the sale: it is not added
+ * to any line or the total, not debited to the customer, not posted to Cash &
+ * Bank and not part of Profit & Loss — a transport payment is entered in Cash
+ * & Bank as its own Cash Out, which P&L already counts.
  */
 class SalesService
 {
@@ -94,7 +99,7 @@ class SalesService
             'tare_weight_kg' => $payload['tare_weight_kg'] ?? null,
             'notes' => $payload['notes'] ?? null,
             'paid_at_sale' => $payload['paid_at_sale'] ?? 0,
-        ]);
+        ] + $this->transportCost($payload));
 
         $totalAmount = 0.0;
         foreach ($payload['items'] as $item) {
@@ -230,7 +235,7 @@ class SalesService
             'tare_weight_kg' => $payload['tare_weight_kg'] ?? null,
             'notes' => $payload['notes'] ?? null,
             'paid_at_sale' => $payload['paid_at_sale'] ?? 0,
-        ]);
+        ] + $this->transportCost($payload));
 
         $totalAmount = 0.0;
         foreach ($payload['items'] as $item) {
@@ -448,6 +453,23 @@ class SalesService
         ]];
 
         return $payload;
+    }
+
+    /**
+     * Optional transport cost. Only written when the request sends it, so an
+     * edit from a client that leaves it out never clears it; blank clears it
+     * on purpose.
+     *
+     * @return array<string, float|null>
+     */
+    private function transportCost(array $payload): array
+    {
+        if (! array_key_exists('transport_cost', $payload)) {
+            return [];
+        }
+        $value = $payload['transport_cost'];
+
+        return ['transport_cost' => $value === null || $value === '' ? null : round((float) $value, 2)];
     }
 
     private function optionalKg(mixed $value): ?float

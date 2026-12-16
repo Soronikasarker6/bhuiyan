@@ -65,6 +65,10 @@ function buildSchema(
       customerId: z.string().min(1, 'Choose a customer.'),
       truckNo: z.string().max(40).optional(),
       notes: z.string().max(300).optional(),
+      // Optional: '' means not entered. Recorded beside the sale — never part of its total.
+      transportCost: z
+        .union([z.literal(''), z.coerce.number({ invalid_type_error: 'Enter the transport cost, or leave it blank.' }).min(0, 'Cannot be negative.')])
+        .optional(),
       paidAtSale: z.coerce.number().min(0, 'Cannot be negative.').optional(),
       /** Which Cash & Bank account a "paid at sale" amount lands in — only meaningful once paidAtSale > 0. */
       accountId: z.string().optional(),
@@ -118,6 +122,8 @@ export type SaleFormValues = {
   customerId: string
   truckNo?: string
   notes?: string
+  /** Optional, recorded beside the sale; '' (blank) means none. */
+  transportCost?: number
   paidAtSale?: number
   accountId?: string
   items: Array<{ productId: string; meshSizeId: string; bags: number; ratePerTon: number; actualWeightTon: number }>
@@ -173,6 +179,7 @@ export function SaleForm({
       customerId: customers[0]?.id ?? '',
       truckNo: '',
       notes: '',
+      transportCost: '' as unknown as number,
       paidAtSale: '' as unknown as number,
       accountId: defaultAccountId,
       items: [
@@ -208,6 +215,7 @@ export function SaleForm({
   const accountId = watch('accountId')
   const items = watch('items')
   const paidAtSale = Number(watch('paidAtSale')) || 0
+  const transportCost = Number(watch('transportCost')) || 0
 
   // Keeps each row's Actual/Billable Ton tracking the calculated figure as
   // bags/mesh change — right up until the user edits that field themselves,
@@ -246,6 +254,7 @@ export function SaleForm({
       customerId: values.customerId,
       truckNo: '',
       notes: '',
+      transportCost: '' as unknown as number,
       paidAtSale: '' as unknown as number,
       accountId: defaultAccountId,
       items: [
@@ -466,6 +475,27 @@ export function SaleForm({
         </div>
 
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
+          <Field
+            label="Transport cost (৳, optional)"
+            error={errors.transportCost?.message}
+            htmlFor={`${idPrefix}-transport`}
+            hint="Kept separate — not added to the invoice total or due, and not posted to Cash & Bank."
+          >
+            <Controller
+              control={control}
+              name="transportCost"
+              render={({ field: f }) => (
+                <NumberInput
+                  id={`${idPrefix}-transport`}
+                  value={f.value as unknown as number}
+                  onChange={f.onChange}
+                  placeholder="0.00"
+                  invalid={Boolean(errors.transportCost)}
+                />
+              )}
+            />
+          </Field>
+
           <Field label="Paid at sale (৳)" error={errors.paidAtSale?.message} htmlFor={`${idPrefix}-paid`} hint="Leave blank if this is fully on credit.">
             <Controller
               control={control}
@@ -508,7 +538,7 @@ export function SaleForm({
           </Field>
         </div>
 
-        <SaleTotalsSummary total={total} paidAtSale={paidAtSale} />
+        <SaleTotalsSummary total={total} paidAtSale={paidAtSale} transportCost={transportCost} />
 
         {editing ? (
           <div className="mt-4 flex justify-end gap-2">

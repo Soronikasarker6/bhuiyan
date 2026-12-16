@@ -15,7 +15,7 @@ import { Button } from '@/components/ui/button'
 import { useSortableSearch } from '@/hooks/useSortableSearch'
 import { usePermission } from '@/hooks/useAuth'
 import { PERMISSIONS } from '@/constants/permissions'
-import { formatCurrency, formatDate, formatNumber, formatTons } from '@/utils/format'
+import { formatCurrency, formatDate, formatNumber, formatTons, formatTransportCost } from '@/utils/format'
 import { compareSalesByDate, isRawMaterialSale, isReversedSale, itemsBagsTotal, saleBilledNetKg } from '@/utils/sales'
 import { SALE_STATUS_LABEL, SALE_STATUS_VARIANT } from '@/constants/saleStatus'
 
@@ -262,6 +262,14 @@ export function SalesTable({
                                 ))}
                               </TableBody>
                             </Table>
+                            {sale.transportCost ? (
+                              <p className="mt-2 flex flex-wrap items-baseline justify-between gap-2 text-xs">
+                                <span className="text-muted-foreground">
+                                  Transport cost <span className="text-2xs">(separate — not in the total or due)</span>
+                                </span>
+                                <span className="font-mono font-medium tabular-nums">{formatTransportCost(sale.transportCost)}</span>
+                              </p>
+                            ) : null}
                             {isReversedSale(sale) && (
                               <p className="mt-2 text-xs font-medium text-destructive">
                                 Reversed on {formatDate(sale.reversedOn ?? '')}

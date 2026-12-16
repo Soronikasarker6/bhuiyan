@@ -25,6 +25,8 @@ class StoreSaleRequest extends FormRequest
             'truck_no' => ['nullable', 'string', 'max:40'],
             'notes' => ['nullable', 'string', 'max:500'],
             'paid_at_sale' => ['nullable', 'numeric', 'gte:0'],
+            // Optional; recorded beside the sale, never added to its total or posted.
+            'transport_cost' => ['nullable', 'numeric', 'gte:0', 'max:999999999'],
             // Which Cash & Bank account a "paid at sale" amount lands in — falls
             // back to the system Cash account when omitted (see SalesService).
             'account_id' => ['nullable', CompanyRules::account()],
