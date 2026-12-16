@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Ban, Coins, FileText, Landmark, Pencil, ReceiptText, Save, Search, Undo2 } from 'lucide-react'
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
+import { toast } from 'sonner'
+import { Ban, ChevronDown, Coins, FileText, FileType, Landmark, Pencil, Printer, ReceiptText, Save, Search, Undo2 } from 'lucide-react'
 import { Section } from '@/components/PageHeader'
 import { StatCard, StatGrid } from '@/components/StatCard'
 import { EmptyState } from '@/components/EmptyState'
@@ -72,6 +74,8 @@ export interface MoneyReceiptsSource {
   perms: { create: boolean; edit: boolean; reverse: boolean }
   /** File-name prefix for the CSV export, e.g. bhuiyan-traders. */
   filePrefix: string
+  /** Offer the blank, hand-filled receipt pad (Bhuiyan Traders). */
+  blankTemplate?: boolean
 }
 
 /**
@@ -379,6 +383,14 @@ export function MoneyReceiptsView({ source }: { source: MoneyReceiptsSource }) {
         noPadding
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            {source.blankTemplate && (
+              // The blank pad to fill in by hand — nothing from any receipt goes on it.
+              // A recorded receipt prints from its own row (Receipt PDF).
+              <BlankTemplateMenu
+                onPrint={() => print({ template: 'blank-money-receipt', brand: data.profile, footnote: data.settings.pdfFooterNote || undefined })}
+                onWord={() => downloadWord(data.profile, data.settings.pdfFooterNote || undefined)}
+              />
+            )}
             <ExportMenu variant="default" disabled={filtered.length === 0} onPdf={() => print(registerPdf())} onCsv={() => downloadTextFile(`${source.filePrefix}-money-receipts-${todayISO()}.csv`, printPayloadToCsv(registerPdf()), 'text/csv;charset=utf-8;')} />
           </div>
         }
@@ -544,4 +556,47 @@ export function MoneyReceiptsView({ source }: { source: MoneyReceiptsSource }) {
       />
     </div>
   )
+}
+
+/**
+ * The blank Money Receipt template, offered two ways: printed / saved as PDF
+ * through the same print sheet as every document, or as an editable Word file.
+ */
+function BlankTemplateMenu({ onPrint, onWord }: { onPrint: () => void; onWord: () => void }) {
+  const item = 'flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-[0.8125rem] outline-none focus:bg-accent'
+  return (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger asChild>
+        <Button variant="outline" title="A blank money receipt to fill in by hand">
+          <Printer />
+          Blank receipt template
+          <ChevronDown />
+        </Button>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content
+          align="end"
+          sideOffset={8}
+          className="z-50 w-56 rounded-lg border border-border bg-popover p-1 shadow-pop animate-in fade-in-0 zoom-in-95"
+        >
+          <DropdownMenu.Item onSelect={onPrint} className={item}>
+            <FileText className="h-3.5 w-3.5" aria-hidden />
+            Print / Save as PDF
+          </DropdownMenu.Item>
+          <DropdownMenu.Item onSelect={onWord} className={item}>
+            <FileType className="h-3.5 w-3.5" aria-hidden />
+            Download Word (.docx)
+          </DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  )
+}
+
+/** The Word template; its builder loads only when it is asked for. */
+function downloadWord(brand: PrintPayload['brand'], footnote?: string) {
+  if (!brand) return
+  import('@/features/receipts/blankReceiptDocx')
+    .then(({ downloadBlankReceiptDocx }) => downloadBlankReceiptDocx(brand, footnote))
+    .catch(() => toast.error('Could not create the Word file. Please try again.'))
 }

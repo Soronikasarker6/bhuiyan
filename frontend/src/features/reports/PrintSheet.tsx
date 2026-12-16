@@ -54,16 +54,28 @@ export interface PrintPayload {
   brand?: { name: string; tagline?: string } & Partial<Omit<CompanyProfile, 'name' | 'tagline'>>
 }
 
+/**
+ * A blank, pre-printed form rather than a document filled from records — the
+ * Money Receipt pad written by hand. Only the letterhead is filled in.
+ */
+export interface BlankReceiptTemplate {
+  template: 'blank-money-receipt'
+  /** Printed-document brand (Bhuiyan Traders); omit for Bhuiyan Industry's own profile. */
+  brand?: PrintPayload['brand']
+  /** Optional closing line from settings, e.g. a thank-you or terms. */
+  footnote?: string
+}
+
 interface PrintValue {
-  print: (payload: PrintPayload) => void
+  print: (payload: PrintPayload | BlankReceiptTemplate) => void
 }
 
 const PrintContext = createContext<PrintValue | null>(null)
 
 export function PrintProvider({ children }: { children: ReactNode }) {
-  const [payload, setPayload] = useState<PrintPayload | null>(null)
+  const [payload, setPayload] = useState<PrintPayload | BlankReceiptTemplate | null>(null)
 
-  const print = useCallback((next: PrintPayload) => {
+  const print = useCallback((next: PrintPayload | BlankReceiptTemplate) => {
     // The dialog opens from PrintSheet's `onReady`, once its pages are laid
     // out and every image (seal, logo) has loaded — a fixed delay was too
     // short on phones, which printed the seal missing or half-drawn.
@@ -81,7 +93,12 @@ export function PrintProvider({ children }: { children: ReactNode }) {
   return (
     <PrintContext.Provider value={{ print }}>
       {children}
-      {payload && <PrintSheet payload={payload} onReady={() => window.print()} />}
+      {payload &&
+        ('template' in payload ? (
+          <BlankReceiptSheet template={payload} onReady={() => window.print()} />
+        ) : (
+          <PrintSheet payload={payload} onReady={() => window.print()} />
+        ))}
     </PrintContext.Provider>
   )
 }
@@ -386,14 +403,80 @@ function ContactRow({ icon, children }: { icon: keyof typeof CONTACT_ICONS; chil
   )
 }
 
-function SheetTop({ payload, profile }: { payload: PrintPayload; profile: CompanyProfile }) {
+/**
+ * The blank Money Receipt — a pre-printed pad to fill in by hand.
+ *
+ * One A4 page: the same letterhead, watermark and page box as every other
+ * printed document, a MONEY RECEIPT title, then an empty body down to the
+ * footer — no fields or lines, the whole page is free to write on. Nothing
+ * from any record is put on it, not even today's date, so every copy is
+ * identical.
+ */
+function BlankReceiptSheet({ template, onReady }: { template: BlankReceiptTemplate; onReady: () => void }) {
+  const { profile } = useCompanyProfile()
+  const sheetRef = useRef<HTMLDivElement>(null)
+  const printed = useRef(false)
+  const onReadyRef = useRef(onReady)
+  onReadyRef.current = onReady
+
+  // Open the print dialog once, after the logo and watermark have loaded.
+  useEffect(() => {
+    if (!sheetRef.current || printed.current) return
+    let cancelled = false
+    waitForImages(sheetRef.current, 4000).then(() => {
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          if (cancelled || printed.current) return
+          printed.current = true
+          onReadyRef.current()
+        }),
+      )
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const name = template.brand?.name ?? profile.name
+
+  return (
+    <div ref={sheetRef} className="print-sheet hidden" aria-hidden style={{ zoom: iosPrintZoom() } as React.CSSProperties}>
+      <section className="print-page">
+        {template.brand ? <PrintWatermark src={tradersLogo} /> : <PrintWatermark />}
+        <div className="print-sheet-content blank-receipt">
+          <Letterhead brand={template.brand} profile={profile} showDate={false} />
+
+          <h2 className="blank-receipt-title">Money Receipt</h2>
+
+          {/* The body is left empty on purpose: the whole page is free to write on. */}
+          <div className="blank-receipt-body" />
+
+          <footer className="blank-receipt-footer">
+            {template.footnote && <p className="blank-receipt-footnote">{template.footnote}</p>}
+            <p>
+              {name}
+              {(template.brand ? template.brand.tagline : profile.tagline) ? ` — ${template.brand ? template.brand.tagline : profile.tagline}` : ''}
+            </p>
+          </footer>
+        </div>
+      </section>
+    </div>
+  )
+}
+
+/**
+ * The letterhead at the top of every printed document: the company's mark,
+ * name, tagline and contact line, from its profile (or `brand` for Bhuiyan
+ * Traders). `showDate` = false for a blank pre-printed form.
+ */
+function Letterhead({ brand, profile, showDate = true }: { brand?: PrintPayload['brand']; profile: CompanyProfile; showDate?: boolean }) {
   // Another business's document (Bhuiyan Traders) prints its own name only —
   // never Bhuiyan Industry's seal, owner line or contact details.
   // A branded document (Bhuiyan Traders) uses the same letterhead layout,
   // filled from that business's own profile; its logo replaces Industry's seal.
-  const branded = Boolean(payload.brand)
-  const p: CompanyProfile = payload.brand
-    ? { ownerName: '', designation: '', phone: '', email: '', address: '', website: '', logoUrl: null, ...payload.brand, tagline: payload.brand.tagline ?? '' }
+  const branded = Boolean(brand)
+  const p: CompanyProfile = brand
+    ? { ownerName: '', designation: '', phone: '', email: '', address: '', website: '', logoUrl: null, ...brand, tagline: brand.tagline ?? '' }
     : profile
   const letterName = p.name
   const letterTagline = p.tagline
@@ -482,11 +565,21 @@ function SheetTop({ payload, profile }: { payload: PrintPayload; profile: Compan
               })()}
             </div>
           </div>
-          <p style={{ fontSize: '8.5pt', margin: 0, textAlign: 'right', whiteSpace: 'nowrap' }}>
-            {formatDateLong(todayISO())}
-          </p>
+          {showDate && (
+            <p style={{ fontSize: '8.5pt', margin: 0, textAlign: 'right', whiteSpace: 'nowrap' }}>
+              {formatDateLong(todayISO())}
+            </p>
+          )}
         </div>
       </header>
+    </>
+  )
+}
+
+function SheetTop({ payload, profile }: { payload: PrintPayload; profile: CompanyProfile }) {
+  return (
+    <>
+      <Letterhead brand={payload.brand} profile={profile} />
 
       {payload.party && (
         <div
