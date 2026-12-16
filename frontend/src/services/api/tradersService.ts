@@ -73,6 +73,8 @@ export interface ExportInput {
   customer_id: ID
   nv_no?: string | null
   truck_no?: string | null
+  /** Optional; null clears it. Never added to the invoice total. */
+  transport_cost?: number | null
   items: ExportLineInput[]
   paid_amount: number
   paid_account_id: ID | null

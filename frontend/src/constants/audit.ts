@@ -107,6 +107,7 @@ const FIELD_LABELS: Record<string, string> = {
   to_account: 'To',
   total_amount: 'Total',
   total_weight_ton: 'Billable TON',
+  transport_cost: 'Transport cost',
   truck_no: 'Truck no.',
   weight_ton: 'Weight (TON)',
 }
@@ -121,7 +122,7 @@ export function fieldLabel(key: string): string {
  * just numbers.
  */
 const MONEY_FIELDS = new Set([
-  'amount', 'credit', 'debit', 'paid_at_sale', 'price_per_ton', 'rate_per_ton',
+  'amount', 'credit', 'debit', 'paid_at_sale', 'price_per_ton', 'rate_per_ton', 'transport_cost',
   'total_amount', 'value', 'grand_total', 'cash_total', 'bank_total',
 ])
 
