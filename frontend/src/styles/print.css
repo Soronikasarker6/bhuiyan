@@ -139,6 +139,64 @@
   z-index: 1;
 }
 
+/* Blank Money Receipt (`BlankReceiptSheet`) — a pre-printed pad filled in by
+   hand: letterhead, title, an empty body and a footer. The column fills the
+   page box so the footer sits at its foot, always inside the one A4 sheet. */
+.blank-receipt {
+  display: flex;
+  flex-direction: column;
+  min-height: 243mm;
+  font-size: 10pt;
+  color: #111;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.blank-receipt-title {
+  display: flex;
+  align-items: center;
+  gap: 5mm;
+  margin: 3mm 0 6mm;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 17pt;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: #1f3a5f;
+}
+
+.blank-receipt-title::before,
+.blank-receipt-title::after {
+  content: '';
+  flex: 1;
+  height: 1.5px;
+  background: #1f3a5f;
+}
+
+/* Empty writing space between the title and the footer. */
+.blank-receipt-body {
+  flex: 1;
+}
+
+.blank-receipt-footer {
+  margin-top: 8mm;
+  padding-top: 2.5mm;
+  border-top: 1px solid #999;
+  font-size: 8pt;
+  text-align: center;
+  color: #666;
+}
+
+.blank-receipt-footer p {
+  margin: 0;
+}
+
+.blank-receipt-footer .blank-receipt-footnote {
+  margin-bottom: 1mm;
+  font-weight: 600;
+  color: #333;
+}
+
 @media print {
   .no-print,
   /* On-screen notifications (sonner) — an "exported" toast still showing

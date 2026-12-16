@@ -19,6 +19,7 @@ import {
   importReport,
   importTotals,
   invoicePayload,
+  transportText,
   productWiseRows,
 } from '@/utils/tradersReports'
 import { printPayloadToCsv } from '@/features/reports/PrintSheet'
@@ -194,5 +195,36 @@ describe('Traders report figures', () => {
     const inv = invoicePayload(exp2[0]!, customers[0], products, { brand: opts.brand })
     expect(inv.meta).toEqual(expect.arrayContaining([{ label: 'NV No.', value: 'NV-4410' }, { label: 'Truck No.', value: '—' }]))
   })
-})
 
+  it('transport cost is shown once per invoice and never added to the sales amount', () => {
+    // e1 has two lines; its transport must not repeat per line or be summed twice.
+    const withTransport = [{ ...exports[0]!, transportCost: 2500.5 }, { ...exports[1]!, transportCost: null }]
+
+    const t = exportTotals(withTransport)
+    expect(t.value).toBe(69000) // product lines only, unchanged
+    expect(t.transport).toBe(2500.5)
+    expect(exportTotals(exports).transport).toBe(0) // older invoices without the field
+
+    const er = exportReport(withTransport, customers, products, opts)
+    expect(er.columns.map((c) => c.label)).toContain('Transport')
+    expect(er.rows.map((r) => r.transport)).toEqual(['৳ 2,500.50', '', '—'])
+    expect(er.rows.map((r) => r.amount)).toEqual(['৳ 30,000', '৳ 24,000', '৳ 15,000'])
+    expect(er.totals).toMatchObject({ amount: '৳ 69,000', transport: '৳ 2,500.50' })
+    expect(er.meta).toEqual(expect.arrayContaining([{ label: 'Transport cost', value: '৳ 2,500.50' }]))
+    expect(printPayloadToCsv(er)).toContain('"Transport"')
+    // Whole amounts look like every other figure; paisa only when entered.
+    expect(transportText({ transportCost: 3000 })).toBe('৳ 3,000')
+    expect(transportText({ transportCost: 0 })).toBe('—')
+
+    const inv = invoicePayload(withTransport[0]!, customers[0], products, { brand: opts.brand })
+    expect(inv.meta).toEqual(expect.arrayContaining([{ label: 'Transport cost', value: '৳ 2,500.50' }]))
+    expect(inv.totals).toEqual({ product: 'Total', amount: '৳ 54,000' })
+    expect(inv.footnote).toContain('Paid at sale: ৳ 20,000 · Balance: ৳ 34,000')
+    expect(inv.footnote).toContain('not included in the total')
+
+    // Not recorded: no transport line on the invoice at all.
+    const plain = invoicePayload(withTransport[1]!, customers[1], products, { brand: opts.brand })
+    expect(plain.meta?.some((m) => m.label === 'Transport cost')).toBe(false)
+    expect(plain.footnote).not.toContain('Transport')
+  })
+})

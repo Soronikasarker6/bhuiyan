@@ -87,6 +87,8 @@ class TraderExportController extends Controller
             'customer_id' => ['required', CompanyRules::exists('customers')],
             'nv_no' => ['nullable', 'string', 'max:60'],
             'truck_no' => ['nullable', 'string', 'max:40'],
+            // Optional; recorded beside the sale, never added to its total or posted.
+            'transport_cost' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
             'notes' => ['nullable', 'string', 'max:1000'],
             'paid_amount' => ['nullable', 'numeric', 'min:0'],
             // An account is needed exactly when something was paid now.

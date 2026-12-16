@@ -426,4 +426,63 @@ class TradersImportExportTest extends TestCase
         $this->assertNull($row['nv_no']);
         $this->assertSame('DHA-9876', $row['truck_no']);
     }
+
+    // ------------------------------------------------------------ Transport cost
+
+    public function test_export_transport_cost_is_optional_and_accepts_decimals(): void
+    {
+        // Left out, sent empty or null: the invoice saves with no transport cost.
+        $this->export()->assertCreated()->assertJsonPath('transport_cost', null);
+        $this->export(['transport_cost' => ''])->assertCreated()->assertJsonPath('transport_cost', null);
+        $this->export(['transport_cost' => null])->assertCreated()->assertJsonPath('transport_cost', null);
+        $this->export(['transport_cost' => 0])->assertCreated()->assertJsonPath('transport_cost', 0);
+
+        $res = $this->export(['transport_cost' => 2500.75])->assertCreated();
+        $this->assertSame(2500.75, (float) $res->json('transport_cost'));
+        $this->assertSame(2500.75, $this->traders(fn () => TraderExport::findOrFail($res->json('id'))->transport_cost));
+
+        $this->export(['transport_cost' => -1])->assertUnprocessable()->assertJsonValidationErrors('transport_cost');
+        $this->export(['transport_cost' => 'abc'])->assertUnprocessable()->assertJsonValidationErrors('transport_cost');
+    }
+
+    public function test_export_transport_cost_is_never_added_to_the_total_due_or_cash_and_bank(): void
+    {
+        $res = $this->export(['transport_cost' => 3000, 'paid_amount' => 20000, 'paid_account_id' => $this->cash->id])->assertCreated();
+
+        // Product lines only: 10 TON × 3,000 + 200 Feet × 120.
+        $this->assertSame(54000.0, (float) $res->json('total'));
+        $this->assertEquals([30000, 24000], collect($res->json('items'))->pluck('line_total')->all());
+        // The customer owes the invoice total less what was paid — no transport.
+        $this->assertEqualsWithDelta(34000, $this->due($this->customer), 0.01);
+        $this->assertEqualsWithDelta(54000, $this->traders(fn () => (float) CustomerTransaction::where('type', 'sale')->sum('debit')), 0.01);
+        // Cash & Bank holds only the payment received — no transport entry.
+        $this->assertSame(1, $this->traders(fn () => Transaction::count()));
+        $this->assertEqualsWithDelta(20000, $this->traders(fn () => (float) Transaction::sum('amount')), 0.01);
+
+        // "Paid now" is still limited by the invoice total, not total + transport.
+        $this->export(['transport_cost' => 3000, 'paid_amount' => 56000, 'paid_account_id' => $this->cash->id])->assertUnprocessable();
+    }
+
+    public function test_export_transport_cost_is_kept_on_edit_changed_or_cleared(): void
+    {
+        $id = $this->export(['transport_cost' => 1500])->json('id');
+        $edit = ['date' => '2026-12-02', 'customer_id' => $this->customer->id, 'items' => [['product_id' => $this->p34->id, 'unit' => 'ton', 'ton' => 5, 'rate' => 3000]]];
+
+        // Left out of the edit: kept.
+        $this->putJson("/api/traders/exports/{$id}", $edit)->assertOk()->assertJsonPath('total', 15000)->assertJsonPath('transport_cost', 1500);
+        // Changed: saved, and the total still comes from the lines alone.
+        $this->putJson("/api/traders/exports/{$id}", $edit + ['transport_cost' => 1800.5])->assertOk()->assertJsonPath('total', 15000)->assertJsonPath('transport_cost', 1800.5);
+        $this->assertEqualsWithDelta(15000, $this->due($this->customer), 0.01);
+        // Blank: cleared on purpose.
+        $this->putJson("/api/traders/exports/{$id}", $edit + ['transport_cost' => null])->assertOk()->assertJsonPath('transport_cost', null);
+
+        // The change is in the audit history.
+        $audit = $this->traders(fn () => \App\Models\AuditLog::where('entity_id', $id)->where('action', 'UPDATE')->latest('id')->firstOrFail());
+        $this->assertStringContainsString('transport_cost', json_encode($audit->toArray()));
+
+        // The Traders bootstrap (what the pages load) carries it.
+        $this->putJson("/api/traders/exports/{$id}", $edit + ['transport_cost' => 900])->assertOk();
+        $row = collect($this->getJson('/api/traders/bootstrap')->assertOk()->json('exports'))->firstWhere('id', $id);
+        $this->assertEquals(900, $row['transport_cost']);
+    }
 }

@@ -598,6 +598,16 @@ export function optionalKg(value: unknown): number | undefined {
   return isBlankKg(value) ? undefined : Number(value)
 }
 
+/**
+ * An optional sale amount (transport cost) to send: a number, or null when
+ * left blank — null clears a value saved earlier.
+ */
+export function optionalAmount(value: unknown): number | null {
+  if (isBlankKg(value)) return null
+  const n = Number(value)
+  return Number.isFinite(n) ? n : null
+}
+
 /** A sale's business date (YYYY-MM-DD) as a number, so dates compare as dates rather than as text. */
 function saleDateValue(date: string): number {
   const value = Date.parse(date.length === 10 ? `${date}T00:00:00Z` : date)

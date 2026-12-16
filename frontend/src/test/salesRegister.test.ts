@@ -136,7 +136,7 @@ describe('totals', () => {
   })
 
   it('is all zeros for an empty selection', () => {
-    expect(salesRegisterTotals([], 'grey')).toEqual({ invoices: 0, ton: 0, bags: 0, amount: 0, paid: 0, due: 0, mixedInvoices: 0 })
+    expect(salesRegisterTotals([], 'grey')).toEqual({ invoices: 0, ton: 0, bags: 0, amount: 0, paid: 0, due: 0, transport: 0, mixedInvoices: 0 })
   })
 
   it('product totals across all products add up to the unfiltered totals', () => {
@@ -206,6 +206,49 @@ describe('export payload (CSV / PDF)', () => {
     const tricky = summaries.map((s) => (s.id === 's2' ? { ...s, customerName: 'Feed, "Mills" BD' } : s))
     const csv = printPayloadToCsv(salesRegisterPayload({ ...base, sales: tricky }))
     expect(csv).toContain('"Feed, ""Mills"" BD"')
+  })
+})
+
+describe('transport cost (recorded beside the sale, never part of Amount)', () => {
+  // s1 is a two-line invoice; s4 is reversed. Same lines and amounts as above.
+  const withTransport = buildSaleSummaries(
+    sales.map((sale) =>
+      sale.id === 's1' ? { ...sale, transportCost: 1_500.5 } : sale.id === 's4' ? { ...sale, transportCost: 800 } : sale.id === 's3' ? { ...sale, transportCost: 2_000 } : sale,
+    ),
+    items, products, meshSizes, customers, txns,
+  )
+  const base = { rangeLabel: 'All dates', canViewRate: true }
+
+  it('leaves every amount, paid and due exactly as it was', () => {
+    const before = salesRegisterTotals(summaries)
+    const after = salesRegisterTotals(withTransport)
+    expect(after).toEqual({ ...before, transport: 3_500.5 }) // 1,500.50 + 2,000; the reversed sale's 800 is not counted
+    expect(before.transport).toBe(0) // older sales without the field
+    expect(withTransport.find((s) => s.id === 's1')!.totalAmount).toBe(72_500)
+  })
+
+  it('is printed once per invoice — on its first row — and totalled once', () => {
+    const p = salesRegisterPayload({ ...base, sales: withTransport })
+    expect(p.columns.map((c) => c.label)).toContain('Transport')
+    const s1 = p.rows.filter((r) => r.invoice === 'INV-2026-001')
+    expect(s1.map((r) => r.transport)).toEqual(['৳ 1,500.50', ''])
+    expect(s1.map((r) => r.amount)).toEqual(['৳ 50,000', '৳ 22,500'])
+    expect(p.rows.find((r) => r.invoice === 'INV-2026-002')!.transport).toBe('—')
+    expect(p.rows.find((r) => r.invoice === 'INV-2026-003')!.transport).toBe('৳ 2,000')
+    expect(p.totals).toMatchObject({ amount: salesRegisterPayload({ ...base, sales: summaries }).totals!.amount, transport: '৳ 3,500.50' })
+    expect(p.meta).toEqual(expect.arrayContaining([{ label: 'Transport cost (not in Amount)', value: '৳ 3,500.50' }]))
+    expect(p.footnote).toContain('Transport cost is shown once per invoice and is not included in Amount.')
+    expect(printPayloadToCsv(p)).toContain('"Transport"')
+    // No transport recorded anywhere: no summary line or note, just the empty column.
+    const plain = salesRegisterPayload({ ...base, sales: summaries })
+    expect(plain.meta?.some((m) => m.label.startsWith('Transport'))).toBe(false)
+    expect(plain.footnote ?? '').not.toContain('Transport')
+  })
+
+  it('with a product chosen, stays a whole-invoice figure shown once', () => {
+    const p = salesRegisterPayload({ ...base, sales: filterSaleSummaries(withTransport, { productId: 'white' }), productId: 'white', productName: 'Vietnam White Limestone' })
+    expect(p.rows.find((r) => r.invoice === 'INV-2026-001')!.transport).toBe('৳ 1,500.50')
+    expect(p.totals!.transport).toBe('৳ 1,500.50')
   })
 })
 

@@ -86,6 +86,14 @@ export function formatCurrencyExact(value: number | null | undefined): string {
 }
 
 /**
+ * A transport cost as money: whole Taka like every sales figure, but with its
+ * paisa when it has any — a typed ৳2,500.50 is never shown as ৳2,501.
+ */
+export function formatTransportCost(value: number): string {
+  return Math.round(value * 100) % 100 === 0 ? formatCurrency(value) : formatCurrencyExact(value)
+}
+
+/**
  * Compact form for dashboard tiles: crore and lakh, not million and billion.
  * A manager here thinks in crore; converting for them is the same discourtesy
  * as quoting an American in lakh.

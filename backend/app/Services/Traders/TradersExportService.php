@@ -26,6 +26,11 @@ use Illuminate\Support\Facades\DB;
  *     which also writes the Traders Cash In; later payments reduce the due.
  * Both ledger rows carry trader_export_id; the paid amount is read from the
  * payment row, never stored twice.
+ *
+ * Transport cost is optional and only recorded with the invoice: it is not
+ * added to the line amounts or the total, not debited to the customer and not
+ * posted to Cash & Bank (a transport payment is entered there as its own Cash
+ * Out, so counting it here as well would count it twice).
  */
 class TradersExportService
 {
@@ -44,7 +49,7 @@ class TradersExportService
                 'customer_id' => $payload['customer_id'],
                 'total' => 0,
                 'notes' => $payload['notes'] ?? null,
-            ] + TradersImportService::references($payload));
+            ] + TradersImportService::references($payload) + self::transportCost($payload));
             $this->writeItems($export, $payload['items'], null);
             $this->writeLedger($export, $payload);
 
@@ -66,7 +71,7 @@ class TradersExportService
             // Lines keep the factor they were recorded with — changing
             // Settings later never rewrites an invoice.
             $factor = $export->items()->value('feet_per_ton');
-            $export->update(['date' => $payload['date'], 'customer_id' => $payload['customer_id'], 'notes' => $payload['notes'] ?? null] + TradersImportService::references($payload));
+            $export->update(['date' => $payload['date'], 'customer_id' => $payload['customer_id'], 'notes' => $payload['notes'] ?? null] + TradersImportService::references($payload) + self::transportCost($payload));
             $export->items()->delete();
             $this->writeItems($export, $payload['items'], $factor !== null ? (float) $factor : null);
             $this->writeLedger($export->fresh(), $payload, $reason);
@@ -115,6 +120,23 @@ class TradersExportService
             ->map(fn ($no) => (int) substr($no, strlen($prefix)))->max() ?? 0;
 
         return $prefix.str_pad((string) ($max + 1), 3, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Optional transport cost. Like NV No. / Truck No., only written when the
+     * request sends it, so an edit that leaves it out never clears it; blank
+     * clears it on purpose.
+     *
+     * @return array<string, float|null>
+     */
+    private static function transportCost(array $p): array
+    {
+        if (! array_key_exists('transport_cost', $p)) {
+            return [];
+        }
+        $value = $p['transport_cost'];
+
+        return ['transport_cost' => $value === null || $value === '' ? null : round((float) $value, 2)];
     }
 
     private function writeItems(TraderExport $export, array $items, ?float $keepFactor): void
@@ -207,6 +229,7 @@ class TradersExportService
             'date' => $export->date->toDateString(),
             'customer' => $export->customer?->name,
             'total' => $export->total,
+            'transport_cost' => $export->transport_cost,
             'paid_amount' => $export->paid_amount,
             'items' => $export->items->map(fn ($i) => [
                 'product' => $i->product?->name, 'unit' => $i->unit, 'ton' => $i->ton, 'feet' => $i->feet,

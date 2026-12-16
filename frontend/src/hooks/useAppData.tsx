@@ -69,6 +69,8 @@ export interface SaleInput {
   truckNo?: string
   notes?: string
   paidAtSale?: number
+  /** Optional; recorded beside the sale, never added to its total or posted. */
+  transportCost?: number | null
   /** Which Cash & Bank account a "paid at sale" amount lands in — falls back to the system Cash account when omitted. */
   accountId?: ID
   items: SaleItemInput[]
@@ -320,6 +322,7 @@ function useLocalAppData(): AppDataValue {
         tareWeightKg: input.saleType === 'raw_material' ? input.rawMaterial?.tareWeightKg ?? null : null,
         notes: input.notes,
         paidAtSale: input.paidAtSale ?? 0,
+        transportCost: input.transportCost ?? null,
         createdAt: stamp,
       }
 
@@ -422,6 +425,7 @@ function useLocalAppData(): AppDataValue {
         tareWeightKg: input.saleType === 'raw_material' ? input.rawMaterial?.tareWeightKg ?? null : null,
         notes: input.notes,
         paidAtSale: input.paidAtSale ?? 0,
+        transportCost: input.transportCost ?? null,
       }
 
       const items = saleLinesOf(input).map((item) => ({

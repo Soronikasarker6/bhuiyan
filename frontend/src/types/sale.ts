@@ -24,6 +24,11 @@ export interface Sale {
   /** Collected at the moment of sale — a real input, not a derived figure. */
   paidAtSale: number
   /**
+   * Optional, recorded beside the sale. Never part of the total, the
+   * customer's due, Cash & Bank or Profit & Loss. Null/absent when not entered.
+   */
+  transportCost?: number | null
+  /**
    * Set once an Admin reverses the sale: the business date the reversal took
    * effect. The sale and everything it posted stay untouched; a
    * `sale_reversal` credit (and, for raw material, a stock return) is posted

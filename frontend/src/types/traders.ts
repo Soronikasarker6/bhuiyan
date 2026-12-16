@@ -66,7 +66,10 @@ export interface TraderExport {
   /** Optional; null on records saved without one. */
   nvNo?: string | null
   truckNo?: string | null
+  /** Product lines only — transport is never part of it. */
   total: number
+  /** Optional; recorded beside the sale, not added to `total`, the due or Cash & Bank. Null when not entered. */
+  transportCost?: number | null
   paidAmount: number
   paidAccountId: ID | null
   notes?: string | null

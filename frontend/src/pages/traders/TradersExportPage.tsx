@@ -25,7 +25,7 @@ import { tradersService } from '@/services/api/tradersService'
 import type { TraderExport } from '@/types'
 import { downloadTextFile } from '@/utils/download'
 import { formatCurrency, formatDate, todayISO } from '@/utils/format'
-import { customerDues, exportReport, exportTotals, inRange, invoicePayload } from '@/utils/tradersReports'
+import { customerDues, exportReport, exportTotals, inRange, invoicePayload, transportText } from '@/utils/tradersReports'
 import { UNIT_LABEL } from '@/utils/tonFeet'
 
 const ALL = '__all__'
@@ -183,6 +183,7 @@ export default function TradersExportPage() {
                 <TableHead>Items</TableHead>
                 <TableHead numeric>Total</TableHead>
                 <TableHead numeric>Paid at sale</TableHead>
+                <TableHead numeric title="Recorded separately — not part of the invoice total">Transport</TableHead>
                 <TableHead />
               </TableRow>
             </TableHeader>
@@ -203,6 +204,7 @@ export default function TradersExportPage() {
                       </TableCell>
                       <TableCell numeric className="font-semibold">{formatCurrency(e.total)}</TableCell>
                       <TableCell numeric>{e.paidAmount > 0 ? formatCurrency(e.paidAmount) : <span className="text-muted-foreground">—</span>}</TableCell>
+                      <TableCell numeric>{e.transportCost ? transportText(e) : <span className="text-muted-foreground">—</span>}</TableCell>
                       <TableCell numeric onClick={(ev) => ev.stopPropagation()}>
                         <div className="flex justify-end gap-1">
                           <Button size="icon-sm" variant="ghost" aria-label={`Print invoice ${e.invoiceNo}`} onClick={() => print(invoicePayload(e, data.customers.find((c) => c.id === e.customerId), data.products, { brand, footnote: data.settings.pdfFooterNote }))}>
@@ -224,7 +226,7 @@ export default function TradersExportPage() {
                     {open && (
                       <TableRow className="hover:bg-transparent">
                         <TableCell />
-                        <TableCell colSpan={9} className="bg-secondary/30 p-3">
+                        <TableCell colSpan={10} className="bg-secondary/30 p-3">
                           <ul className="space-y-1 text-[0.8125rem]">
                             {e.items.map((item) => (
                               <li key={item.id} className="flex flex-wrap items-baseline justify-between gap-2">
@@ -235,6 +237,16 @@ export default function TradersExportPage() {
                               </li>
                             ))}
                           </ul>
+                          <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2 border-t border-border pt-2 text-[0.8125rem]">
+                            <span className="font-medium">Invoice total</span>
+                            <span className="font-mono font-semibold">{formatCurrency(e.total)}</span>
+                          </div>
+                          {e.transportCost ? (
+                            <div className="flex flex-wrap items-baseline justify-between gap-2 text-[0.8125rem]">
+                              <span className="text-muted-foreground">Transport cost <span className="text-2xs">(separate — not in the total)</span></span>
+                              <span className="font-mono">{transportText(e)}</span>
+                            </div>
+                          ) : null}
                           {e.notes && <p className="mt-2 text-2xs text-muted-foreground">{e.notes}</p>}
                         </TableCell>
                       </TableRow>

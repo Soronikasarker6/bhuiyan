@@ -12,18 +12,21 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * A Bhuiyan Traders export invoice. Its customer-ledger debit and optional
  * "paid now" payment are customer_transactions rows linked by trader_export_id;
  * the paid amount is read from that payment, never stored twice.
+ *
+ * `transport_cost` is optional and recorded beside the sale only: it is not
+ * part of `total`, the customer's due or any Cash & Bank entry.
  */
 class TraderExport extends Model
 {
     use BelongsToCompany, SoftDeletes;
 
-    protected $fillable = ['invoice_no', 'date', 'customer_id', 'nv_no', 'truck_no', 'total', 'notes', 'voided_by_user_id', 'void_reason'];
+    protected $fillable = ['invoice_no', 'date', 'customer_id', 'nv_no', 'truck_no', 'total', 'transport_cost', 'notes', 'voided_by_user_id', 'void_reason'];
 
     protected $appends = ['paid_amount', 'paid_account_id'];
 
     protected function casts(): array
     {
-        return ['date' => 'date:Y-m-d', 'total' => 'float'];
+        return ['date' => 'date:Y-m-d', 'total' => 'float', 'transport_cost' => 'float'];
     }
 
     public function items(): HasMany

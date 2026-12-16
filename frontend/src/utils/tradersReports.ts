@@ -1,6 +1,6 @@
 import type { PrintPayload } from '@/features/reports/PrintSheet'
 import type { Customer, CustomerTransaction, ID, Product, TraderExport, TraderImport } from '@/types'
-import { formatCurrency, formatDate } from '@/utils/format'
+import { formatCurrency, formatDate, formatTransportCost as formatTransport } from '@/utils/format'
 import { billedQuantity, quantityTotals, UNIT_LABEL } from '@/utils/tonFeet'
 
 /**
@@ -54,8 +54,13 @@ export function exportTotals(exports: TraderExport[]) {
     billedFeet: q.billedFeet,
     value: exports.reduce((s, e) => s + e.total, 0),
     paidNow: exports.reduce((s, e) => s + e.paidAmount, 0),
+    /** Recorded beside the invoices; never part of `value`. */
+    transport: exports.reduce((s, e) => s + (e.transportCost ?? 0), 0),
   }
 }
+
+/** An invoice's transport cost for display: "—" when none was recorded. */
+export const transportText = (e: Pick<TraderExport, 'transportCost'>) => (e.transportCost ? formatTransport(e.transportCost) : '—')
 
 const otherText = (unit: 'ton' | 'feet', ton: number | null, feet: number | null, tonEst: boolean, feetEst: boolean) => {
   const value = unit === 'ton' ? feet : ton
@@ -119,6 +124,7 @@ export function exportReport(exports: TraderExport[], customers: Customer[], pro
       { label: 'Billed in TON', value: `${qty(t.billedTon)} TON` },
       { label: 'Billed in Feet', value: `${qty(t.billedFeet)} Feet` },
       { label: 'Paid at sale', value: formatCurrency(t.paidNow) },
+      { label: 'Transport cost', value: formatTransport(t.transport) },
     ],
     columns: [
       { key: 'invoice', label: 'Invoice' },
@@ -130,9 +136,10 @@ export function exportReport(exports: TraderExport[], customers: Customer[], pro
       { key: 'billed', label: 'Billed quantity', align: 'right' },
       { key: 'rate', label: 'Rate', align: 'right' },
       { key: 'amount', label: 'Amount', align: 'right' },
+      { key: 'transport', label: 'Transport', align: 'right' },
     ],
     rows: exports.flatMap((e) =>
-      e.items.map((item) => ({
+      e.items.map((item, index) => ({
         invoice: e.invoiceNo,
         date: formatDate(e.date),
         customer: customerName.get(e.customerId) ?? '—',
@@ -142,10 +149,16 @@ export function exportReport(exports: TraderExport[], customers: Customer[], pro
         billed: `${qty(billedQuantity(item))} ${UNIT_LABEL[item.unit]}`,
         rate: `${formatCurrency(item.rate)}/${UNIT_LABEL[item.unit]}`,
         amount: formatCurrency(item.lineTotal),
+        // Per invoice, not per line: on its first line only, so it is never repeated or summed twice.
+        transport: index === 0 ? transportText(e) : '',
       })),
     ),
-    totals: { invoice: `Total (${t.count})`, amount: formatCurrency(t.value) },
-    footnote: ['Each line is priced in its billed unit (TON or Feet) only.', o.footnote].filter(Boolean).join(' '),
+    totals: { invoice: `Total (${t.count})`, amount: formatCurrency(t.value), transport: formatTransport(t.transport) },
+    footnote: [
+      'Each line is priced in its billed unit (TON or Feet) only.',
+      'Transport cost is shown once per invoice and is not included in Amount.',
+      o.footnote,
+    ].filter(Boolean).join(' '),
   }
 }
 
@@ -254,6 +267,8 @@ export function invoicePayload(e: TraderExport, customer: Customer | undefined, 
       { label: 'Date', value: formatDate(e.date) },
       { label: 'NV No.', value: e.nvNo || '—' },
       { label: 'Truck No.', value: e.truckNo || '—' },
+      // Only when recorded; it is not part of the invoice total below.
+      ...(e.transportCost ? [{ label: 'Transport cost', value: formatTransport(e.transportCost) }] : []),
       ...(customer?.phone ? [{ label: 'Phone', value: customer.phone }] : []),
     ],
     columns: [
@@ -271,6 +286,7 @@ export function invoicePayload(e: TraderExport, customer: Customer | undefined, 
     totals: { product: 'Total', amount: formatCurrency(e.total) },
     footnote: [
       e.paidAmount > 0 ? `Paid at sale: ${formatCurrency(e.paidAmount)} · Balance: ${formatCurrency(e.total - e.paidAmount)}` : `Amount due: ${formatCurrency(e.total)}`,
+      e.transportCost ? 'Transport cost is shown separately and is not included in the total.' : undefined,
       e.notes ?? undefined,
       o.footnote,
     ].filter(Boolean).join(' — '),

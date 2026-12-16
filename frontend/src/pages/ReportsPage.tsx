@@ -88,6 +88,7 @@ import {
   formatDateLong,
   formatNumber,
   formatTons,
+  formatTransportCost,
   isWithin,
   lastDayOfMonth,
   makeMonthKey,
@@ -608,6 +609,8 @@ export default function ReportsPage() {
             { key: 'total', label: 'Total', align: 'right' },
             { key: 'paid', label: 'Paid', align: 'right' },
             { key: 'due', label: 'Due', align: 'right' },
+            // Recorded beside the sale — not part of Total, Paid or Due.
+            { key: 'transport', label: 'Transport', align: 'right' },
             { key: 'status', label: 'Status' },
           ],
           rows: salesInRange.map((s) => ({
@@ -622,6 +625,7 @@ export default function ReportsPage() {
             total: formatCurrency(s.totalAmount),
             paid: formatCurrency(s.amountPaid),
             due: formatCurrency(s.amountDue),
+            transport: s.transportCost ? formatTransportCost(s.transportCost) : '—',
             status: SALE_STATUS_LABEL[s.status],
           })),
           totals: {
@@ -631,7 +635,11 @@ export default function ReportsPage() {
             total: formatCurrency(countedSalesInRange.reduce((s, r) => s + r.totalAmount, 0)),
             paid: formatCurrency(countedSalesInRange.reduce((s, r) => s + r.amountPaid, 0)),
             due: formatCurrency(countedSalesInRange.reduce((s, r) => s + r.amountDue, 0)),
+            transport: formatTransportCost(countedSalesInRange.reduce((s, r) => s + (r.transportCost ?? 0), 0)),
           },
+          ...(salesInRange.some((s) => s.transportCost)
+            ? { footnote: 'Transport cost is recorded separately and is not included in Total, Paid or Due.' }
+            : {}),
         }),
       },
       {

@@ -39,6 +39,8 @@ function defaultRate(product: Product | undefined, unit: TraderUnit): string {
  * unit's rate — the other unit is only an estimate (or an actual measurement
  * if typed) and never affects the price. The invoice adds to the customer's
  * due; "Paid now" is recorded as their payment into a Traders account.
+ * Transport cost is optional and kept beside the invoice: never added to a
+ * line, the total, the due or Cash & Bank.
  */
 export function ExportForm({
   open,
@@ -69,6 +71,7 @@ export function ExportForm({
   const [nvNo, setNvNo] = useState('')
   const [truckNo, setTruckNo] = useState('')
   const [lines, setLines] = useState<Line[]>([newLine(defaultUnit)])
+  const [transport, setTransport] = useState('')
   const [paid, setPaid] = useState('')
   const [accountId, setAccountId] = useState(NO_ACCOUNT)
   const [notes, setNotes] = useState('')
@@ -88,6 +91,7 @@ export function ExportForm({
     setNvNo('')
     setTruckNo('')
     setLines([newLine(defaultUnit)])
+    setTransport('')
     setPaid('')
     setAccountId(NO_ACCOUNT)
     setNotes('')
@@ -106,6 +110,7 @@ export function ExportForm({
     setNvNo(editing.nvNo ?? '')
     setTruckNo(editing.truckNo ?? '')
     setLines(editing.items.map((i) => ({ key: nextKey++, productId: i.productId, qty: fromRecord(i), rate: String(i.rate), rateTouched: true })))
+    setTransport(editing.transportCost != null ? String(editing.transportCost) : '')
     setPaid(editing.paidAmount ? String(editing.paidAmount) : '')
     setAccountId(editing.paidAccountId ?? NO_ACCOUNT)
     setNotes(editing.notes ?? '')
@@ -117,6 +122,8 @@ export function ExportForm({
   const lineTotal = (l: Line) => Math.round((Number(l.qty.quantity) || 0) * (Number(l.rate) || 0) * 100) / 100
   const total = lines.reduce((s, l) => s + lineTotal(l), 0)
   const paidNumber = Number(paid) || 0
+  // Blank = no transport cost recorded. Not part of `total`.
+  const transportValue = transport.trim() === '' ? null : Number(transport)
 
   const updateLine = (key: number, change: (l: Line) => Line) => setLines((all) => all.map((l) => (l.key === key ? change(l) : l)))
 
@@ -128,6 +135,7 @@ export function ExportForm({
       if (!(Number(l.qty.quantity) > 0)) next[`qty-${i}`] = `Enter the quantity in ${UNIT_LABEL[l.qty.unit]}`
       if (l.rate === '' || !(Number(l.rate) >= 0)) next[`rate-${i}`] = `Enter the price per ${UNIT_LABEL[l.qty.unit]}`
     })
+    if (transportValue !== null && !(transportValue >= 0)) next.transport = 'Enter the transport cost, or leave it blank'
     if (paidNumber > total) next.paid = 'Paid now cannot be more than the invoice total'
     if (paidNumber > 0 && accountId === NO_ACCOUNT) next.account = 'Choose the account it was paid into'
     setErrors(next)
@@ -143,6 +151,7 @@ export function ExportForm({
       customer_id: customerId,
       nv_no: nvNo.trim() || null,
       truck_no: truckNo.trim() || null,
+      transport_cost: transportValue,
       items: lines.map((l) => ({ product_id: l.productId, ...toPayload(l.qty), rate: Number(l.rate) })),
       paid_amount: paidNumber,
       paid_account_id: paidNumber > 0 ? accountId : null,
@@ -157,7 +166,7 @@ export function ExportForm({
   // A new invoice with anything typed, or a correction with a reason typed, is worth a prompt before it is thrown away.
   const dirty = editing
     ? reason.trim() !== ''
-    : Boolean(customerId || nvNo.trim() || truckNo.trim() || paid || notes.trim() || lines.length > 1 || lines.some((l) => l.productId || l.qty.quantity || l.rate))
+    : Boolean(customerId || nvNo.trim() || truckNo.trim() || transport.trim() || paid || notes.trim() || lines.length > 1 || lines.some((l) => l.productId || l.qty.quantity || l.rate))
 
   const requestClose = () => {
     if (busy) return
@@ -320,6 +329,32 @@ export function ExportForm({
           <div className="flex items-center justify-between rounded-lg border border-primary-700/40 bg-primary-700/5 px-4 py-3">
             <span className="text-sm font-medium">Invoice total</span>
             <span className="font-mono text-2xl font-bold text-primary-700">{formatCurrency(total)}</span>
+          </div>
+          {/* Recorded with the sale but kept apart from it: not in the total above, the due or Cash & Bank. */}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field
+              label="Transport cost (optional)"
+              htmlFor="exp-transport"
+              error={errors.transport}
+              hint="Kept separate — not added to the invoice total or the customer's due, and not posted to Cash & Bank."
+            >
+              <div className="relative">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-mono text-base text-muted-foreground" aria-hidden>
+                  ৳
+                </span>
+                <Input
+                  id="exp-transport"
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  step="any"
+                  placeholder="0.00"
+                  className="h-10 pl-7 text-base font-mono"
+                  value={transport}
+                  onChange={(e) => setTransport(e.target.value)}
+                />
+              </div>
+            </Field>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Paid now (optional)" htmlFor="exp-paid" error={errors.paid} hint={paidNumber > 0 && paidNumber < total ? `Added to due: ${formatCurrency(total - paidNumber)}` : 'Leave blank if fully on credit'}>

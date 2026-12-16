@@ -31,6 +31,7 @@ import {
   nextInvoiceNo,
   standingSales,
   rawMaterialSaleMovements,
+  optionalAmount,
   optionalKg,
   saleBilledNetKg,
   SALE_TYPE_LABEL,
@@ -208,6 +209,7 @@ export default function SalesPage() {
       truckNo: values.truckNo?.trim() || undefined,
       notes: values.notes?.trim() || undefined,
       paidAtSale,
+      transportCost: optionalAmount(values.transportCost),
       accountId: paidAtSale > 0 ? values.accountId : undefined,
       items: [],
       rawMaterial: {
@@ -269,6 +271,7 @@ export default function SalesPage() {
           truckNo: values.truckNo?.trim() || undefined,
           notes: values.notes?.trim() || undefined,
           paidAtSale,
+          transportCost: optionalAmount(values.transportCost),
           // Only meaningful once something was actually collected at sale —
           // this is what lands the amount in the Cash & Bank Ledger too.
           accountId: paidAtSale > 0 ? values.accountId : undefined,
@@ -323,6 +326,8 @@ export default function SalesPage() {
       truckNo: editing.truckNo ?? '',
       notes: editing.notes ?? '',
       paidAtSale: editing.paidAtSale > 0 ? editing.paidAtSale : ('' as unknown as number),
+      // Loaded from the record, so saving an edit never clears it by accident.
+      transportCost: editing.transportCost ?? ('' as unknown as number),
       accountId: cashRow?.accountId ?? defaultCashAccountId(data.accounts) ?? data.accounts[0]?.id ?? '',
       items: editing.items.map((item) => ({
         productId: item.productId,
@@ -345,6 +350,7 @@ export default function SalesPage() {
           truckNo: values.truckNo?.trim() || undefined,
           notes: values.notes?.trim() || undefined,
           paidAtSale,
+          transportCost: optionalAmount(values.transportCost),
           accountId: paidAtSale > 0 ? values.accountId : undefined,
           items: values.items.map((item) => ({
             productId: item.productId,
@@ -380,6 +386,8 @@ export default function SalesPage() {
       netWeightKg: saleBilledNetKg(editing) ?? ('' as unknown as number),
       ratePerTon: line?.ratePerTon ?? ('' as unknown as number),
       paidAtSale: editing.paidAtSale > 0 ? editing.paidAtSale : ('' as unknown as number),
+      // Loaded from the record, so saving an edit never clears it by accident.
+      transportCost: editing.transportCost ?? ('' as unknown as number),
       accountId: cashRow?.accountId ?? defaultCashAccountId(data.accounts) ?? data.accounts[0]?.id ?? '',
       notes: editing.notes ?? '',
     }
