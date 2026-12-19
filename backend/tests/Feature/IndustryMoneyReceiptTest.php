@@ -79,6 +79,70 @@ class IndustryMoneyReceiptTest extends TestCase
         $this->assertSame(0, $this->industry(fn () => Transaction::count()));
     }
 
+    // ------------------------------------------------------------ transport cost (same rules as Traders)
+
+    /** Live (not voided) ledger rows of the test customer, by type. */
+    private function rows(string $type): \Illuminate\Support\Collection
+    {
+        return $this->industry(fn () => CustomerTransaction::where('customer_id', $this->customer->id)->where('type', $type)->get());
+    }
+
+    public function test_industry_receipt_charges_transport_and_posts_the_grand_total_once(): void
+    {
+        $this->industry(fn () => CustomerTransaction::create([
+            'customer_id' => $this->customer->id, 'date' => '2026-12-01', 'type' => 'opening_balance',
+            'reference' => 'OPN-001', 'debit' => 80000, 'credit' => 0,
+        ]));
+        $r = $this->postJson('/api/money-receipts', [
+            'date' => '2026-12-10', 'customer_id' => $this->customer->id, 'amount' => 50000, 'transport_cost' => 2000, 'method' => 'cash',
+        ])->assertCreated()->assertJsonPath('transport_cost', 2000)->json();
+
+        // Transport debit 2,000 + payment credit 52,000, both linked; due drops by 50,000 only.
+        $this->assertSame(2000.0, $this->rows('other')->sole()->debit);
+        $this->assertSame(52000.0, $this->rows('payment')->sole()->credit);
+        $this->assertSame($this->rows('other')->sole()->id, $r['transport_charge_transaction_id']);
+        $this->assertSame(30000.0, $this->balance());
+        $this->assertSame(0, $this->industry(fn () => Transaction::count()));
+        // Kept in Industry's books only.
+        $this->assertSame(0, CustomerTransaction::ofCompany('traders')->count());
+
+        $this->postJson("/api/money-receipts/{$r['id']}/post", ['account_id' => $this->bank->id, 'date' => '2026-12-10'])->assertOk();
+        $this->postJson("/api/money-receipts/{$r['id']}/post", ['account_id' => $this->bank->id, 'date' => '2026-12-10'])->assertStatus(422);
+        $cash = $this->industry(fn () => Transaction::sole());
+        $this->assertSame(52000.0, (float) $cash->amount);
+        $this->assertSame($r['id'], $cash->trader_money_receipt_id);
+        $this->assertSame(30000.0, $this->balance());
+
+        // Cancelling reverses the payment, the charge and the Cash In.
+        $this->postJson("/api/money-receipts/{$r['id']}/cancel", ['reason' => 'Entered twice'])->assertOk();
+        $this->assertCount(0, $this->rows('payment'));
+        $this->assertCount(0, $this->rows('other'));
+        $this->assertSame(0, $this->industry(fn () => Transaction::count()));
+        $this->assertSame(80000.0, $this->balance());
+    }
+
+    public function test_industry_transport_cost_is_optional_edited_in_place_and_cleared(): void
+    {
+        $base = ['date' => '2026-12-10', 'customer_id' => $this->customer->id, 'amount' => 3000, 'method' => 'cash'];
+
+        // Left out or zero: exactly as before — no charge, credit = amount.
+        $this->postJson('/api/money-receipts', $base + ['transport_cost' => 0])->assertCreated()->assertJsonPath('transport_cost', null);
+        $id = $this->postJson('/api/money-receipts', $base)->assertCreated()->assertJsonPath('transport_cost', null)->json('id');
+        $this->assertCount(0, $this->rows('other'));
+        $this->assertSame(-6000.0, $this->balance());
+        $this->postJson('/api/money-receipts', $base + ['transport_cost' => -1])->assertStatus(422)->assertJsonValidationErrors('transport_cost');
+
+        $edit = ['date' => '2026-12-10', 'amount' => 3000, 'method' => 'cash'];
+        $this->putJson("/api/money-receipts/{$id}", $edit + ['transport_cost' => 450.75])->assertOk()->assertJsonPath('transport_cost', 450.75);
+        $this->putJson("/api/money-receipts/{$id}", $edit + ['transport_cost' => 500])->assertOk();
+        $this->assertSame(500.0, $this->rows('other')->sole()->debit);
+        $this->assertSame(-6000.0, $this->balance());
+
+        $this->putJson("/api/money-receipts/{$id}", $edit + ['transport_cost' => null])->assertOk()->assertJsonPath('transport_cost', null);
+        $this->assertCount(0, $this->rows('other'));
+        $this->assertSame(-6000.0, $this->balance());
+    }
+
     public function test_backup_includes_and_clearing_data_removes_industry_receipts(): void
     {
         $this->postJson('/api/money-receipts', [

@@ -70,6 +70,8 @@ class TraderMoneyReceiptController extends Controller
             'date' => ['required', 'date'],
             'description' => ['nullable', 'string', 'max:255'],
             'amount' => ['required', 'numeric', 'gt:0', 'max:9999999999'],
+            // Optional for both businesses: decimals allowed, blank/0 = none.
+            'transport_cost' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
             'method' => ['required', Rule::in(['cash', 'cheque'])],
             'bank_name' => ['exclude_unless:method,cheque', 'required', 'string', 'max:120'],
             'cheque_no' => ['exclude_unless:method,cheque', 'required', 'string', 'max:60'],

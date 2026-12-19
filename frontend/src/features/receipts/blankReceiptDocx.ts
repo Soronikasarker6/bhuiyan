@@ -408,13 +408,20 @@ async function roundPng(src: string, px: number, opacity = 1): Promise<Uint8Arra
   return new Uint8Array(await blob.arrayBuffer())
 }
 
-/** Builds the Word template for `brand` and hands it to the browser as a download. */
-export async function downloadBlankReceiptDocx(brand: Brand, footnote?: string): Promise<void> {
+/**
+ * Builds the Word template for `brand` and hands it to the browser as a download.
+ *
+ * `mark` is the company's bundled round mark — the letterhead logo when no
+ * logo was uploaded, and the faint seal behind the page. Bhuiyan Traders'
+ * logo unless given; Bhuiyan Industry passes its company seal, the same mark
+ * its printed letterhead uses.
+ */
+export async function downloadBlankReceiptDocx(brand: Brand, footnote?: string, mark: string = tradersLogo): Promise<void> {
   // The uploaded logo when there is one (as on the printed letterhead), else the bundled one.
-  const logoPng = await roundPng(brand.logoUrl || tradersLogo, 240).catch(() =>
-    brand.logoUrl ? roundPng(tradersLogo, 240).catch(() => undefined) : undefined,
+  const logoPng = await roundPng(brand.logoUrl || mark, 240).catch(() =>
+    brand.logoUrl ? roundPng(mark, 240).catch(() => undefined) : undefined,
   )
-  const watermarkPng = await roundPng(tradersLogo, 900, 0.18).catch(() => undefined)
+  const watermarkPng = await roundPng(mark, 900, 0.18).catch(() => undefined)
 
   const bytes = buildBlankReceiptDocx({ brand, footnote, logoPng, watermarkPng })
   const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })

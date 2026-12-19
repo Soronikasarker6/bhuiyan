@@ -111,6 +111,8 @@ export interface MoneyReceiptInput {
   date: string
   description?: string
   amount: number
+  /** Optional transport cost the customer pays on top; null clears it, left out keeps it. */
+  transport_cost?: number | null
   method: MoneyReceiptMethod
   bank_name?: string
   cheque_no?: string

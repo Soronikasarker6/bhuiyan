@@ -55,6 +55,10 @@ export default function MoneyReceiptsPage() {
     api: moneyReceiptService,
     perms,
     filePrefix: 'bhuiyan-industry',
+    // Optional transport cost, same rule as Bhuiyan Traders.
+    transportCost: true,
+    // The blank, hand-filled receipt pad — under Industry's own letterhead.
+    blankTemplate: true,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [loading, receiptsLoading, data.customers, data.accounts, receipts, save, perms.create, perms.edit, perms.reverse])
 

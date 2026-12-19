@@ -61,7 +61,10 @@ class CustomerLedgerService
      * short version:
      *
      *   1. A credit naming an invoice settles that invoice, wherever the two
-     *      rows fall relative to each other.
+     *      rows fall relative to each other. Likewise a credit naming a charge
+     *      (`charge_transaction_id` — a Money Receipt's payment naming its own
+     *      transport charge) settles that charge first, so only the receipt
+     *      amount reaches the invoices, never the Grand Total.
      *   2. Whatever is left settles the oldest outstanding charge first.
      *   3. Credit with nothing left to settle stays in hand and covers the
      *      next charge raised — an existing advance covering a new sale.
@@ -98,11 +101,33 @@ class CustomerLedgerService
             }
         }
 
+        // Non-sale charges a credit can name (live rows only — a voided charge
+        // is not in $rows, so its payment's credit simply stays free).
+        $chargeDebit = [];
+        foreach ($rows as $t) {
+            if ($saleIdOf($t) === null && (float) $t->debit > 0) {
+                $chargeDebit[$t->id] = (float) $t->debit;
+            }
+        }
+
         $earmarked = [];
+        $earmarkedCharge = [];
         $freeCredit = [];
 
         foreach ($rows as $t) {
             if ((float) $t->credit <= 0) {
+                continue;
+            }
+
+            $charge = $t->charge_transaction_id;
+            if ($charge !== null && isset($chargeDebit[$charge])) {
+                $room = $chargeDebit[$charge] - ($earmarkedCharge[$charge] ?? 0);
+                $applied = max(0, min((float) $t->credit, $room));
+                if ($applied > 0) {
+                    $earmarkedCharge[$charge] = ($earmarkedCharge[$charge] ?? 0) + $applied;
+                }
+                $freeCredit[$t->id] = (float) $t->credit - $applied;
+
                 continue;
             }
 
@@ -127,7 +152,7 @@ class CustomerLedgerService
         foreach ($rows as $t) {
             if ((float) $t->debit > 0) {
                 $saleId = $saleIdOf($t);
-                $outstanding = (float) $t->debit - ($saleId !== null ? ($earmarked[$saleId] ?? 0) : 0);
+                $outstanding = (float) $t->debit - ($saleId !== null ? ($earmarked[$saleId] ?? 0) : ($earmarkedCharge[$t->id] ?? 0));
 
                 if ($outstanding > self::EPSILON) {
                     $fromPool = min($pool, $outstanding);
