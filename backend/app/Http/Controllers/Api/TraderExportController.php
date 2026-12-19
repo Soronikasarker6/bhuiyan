@@ -94,6 +94,10 @@ class TraderExportController extends Controller
             // An account is needed exactly when something was paid now.
             'paid_account_id' => [Rule::requiredIf(fn () => (float) $request->input('paid_amount', 0) > 0), 'nullable', CompanyRules::account()],
             'reason' => ['nullable', 'string', 'max:255'],
+            // Only used when the export takes more than the available stock:
+            // an authorized user (TRADERS_STOCK_OVERRIDE) saves it anyway, with a reason.
+            'stock_override' => ['boolean'],
+            'stock_override_reason' => ['nullable', 'string', 'max:500', 'required_if_accepted:stock_override'],
             'items' => ['required', 'array', 'min:1', 'max:50'],
             'items.*.product_id' => ['required', CompanyRules::exists('products')],
             'items.*.unit' => ['required', 'in:ton,feet'],

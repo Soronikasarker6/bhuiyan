@@ -179,7 +179,11 @@ class TradersFoundationTest extends TestCase
         $traders = fn (string $role) => Role::findByName($role, 'api')->permissions->pluck('name')
             ->filter(fn ($p) => str_starts_with($p, 'TRADERS_'))->sort()->values()->all();
 
-        $this->assertCount(21, $traders('Admin'));
+        $this->assertCount(22, $traders('Admin'));
+        // Overriding a stock shortage is Admin's by default; other roles only when granted.
+        $this->assertContains('TRADERS_STOCK_OVERRIDE', $traders('Admin'));
+        $this->assertNotContains('TRADERS_STOCK_OVERRIDE', $traders('Manager'));
+        $this->assertNotContains('TRADERS_STOCK_OVERRIDE', $traders('Staff'));
         // Audit History stays Admin-only on Traders, as it is on Industry.
         $this->assertContains('TRADERS_AUDIT_VIEW', $traders('Admin'));
         $this->assertNotContains('TRADERS_AUDIT_VIEW', $traders('Manager'));

@@ -3,13 +3,18 @@
 namespace App\Services\Traders;
 
 use App\Exceptions\BusinessRuleException;
+use App\Exceptions\StockShortageException;
 use App\Models\Customer;
 use App\Models\CustomerTransaction;
+use App\Models\Product;
 use App\Models\TraderExport;
+use App\Models\TraderExportItem;
 use App\Services\AuditLogger;
 use App\Services\CustomerLedgerService;
 use App\Support\AuditAction;
 use App\Support\AuditEntity;
+use App\Support\Permissions;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -31,6 +36,15 @@ use Illuminate\Support\Facades\DB;
  * added to the line amounts or the total, not debited to the customer and not
  * posted to Cash & Bank (a transport payment is entered there as its own Cash
  * Out, so counting it here as well would count it twice).
+ *
+ * Stock. An export takes finished goods only — each line from its own
+ * product, TON and Feet separately (TradersStockService). Before saving, the
+ * products involved are locked and their stock checked; a line that would
+ * take more than is available is refused with the shortages (422) unless a
+ * user holding TRADERS_STOCK_OVERRIDE overrides it with a reason, which is
+ * stored on the invoice and audited. Cancelling or correcting an export
+ * gives its quantities back, because stock is always recalculated from the
+ * live records.
  */
 class TradersExportService
 {
@@ -38,11 +52,13 @@ class TradersExportService
         private TradersSettings $settings,
         private CustomerLedgerService $customerLedger,
         private AuditLogger $audit,
+        private TradersStockService $stock,
     ) {}
 
     public function create(array $payload): TraderExport
     {
         return DB::transaction(function () use ($payload) {
+            $override = $this->checkStock(null, $payload);
             $export = TraderExport::create([
                 'invoice_no' => $this->nextInvoiceNo($payload['date']),
                 'date' => $payload['date'],
@@ -60,14 +76,16 @@ class TradersExportService
                 'summary' => sprintf('Recorded export %s to %s · %s', $export->invoice_no, $export->customer->name, $this->money($export->total)),
             ]);
 
-            return $export;
+            return $this->recordOverride($export, $override);
         });
     }
 
     public function update(TraderExport $export, array $payload, ?string $reason = null): TraderExport
     {
         return DB::transaction(function () use ($export, $payload, $reason) {
-            $before = $this->snapshot($this->fresh($export));
+            $export = $this->fresh($export);
+            $before = $this->snapshot($export);
+            $override = $this->checkStock($export, $payload);
             // Lines keep the factor they were recorded with — changing
             // Settings later never rewrites an invoice.
             $factor = $export->items()->value('feet_per_ton');
@@ -82,7 +100,7 @@ class TradersExportService
                 'reason' => $reason,
             ]);
 
-            return $export;
+            return $this->recordOverride($export, $override);
         });
     }
 
@@ -110,6 +128,127 @@ class TradersExportService
                 'summary' => sprintf('Cancelled export %s · %s', $export->invoice_no, $this->money($export->total)),
             ]);
         });
+    }
+
+    /**
+     * Locks the products involved and checks the finished goods stock the
+     * export would take. Returns the override to record, or null when the
+     * stock suffices.
+     *
+     * On a correction, the invoice's own current lines are left out of the
+     * available stock, and only a line that now takes *more* than before can
+     * be short — so correcting the customer or a price on an invoice that was
+     * already overridden does not ask again.
+     *
+     * @return array{shortages: list<array<string, mixed>>, reason: string}|null
+     *
+     * @throws StockShortageException|AuthorizationException
+     */
+    private function checkStock(?TraderExport $existing, array $payload): ?array
+    {
+        $previousItems = $existing ? $existing->items->map(fn (TraderExportItem $i) => [
+            'product_id' => $i->product_id,
+            'unit' => $i->unit,
+            'ton' => TradersStockService::actual($i, 'ton'),
+            'feet' => TradersStockService::actual($i, 'feet'),
+            'other_is_estimate' => false,
+        ])->all() : [];
+
+        $ids = collect($payload['items'])->pluck('product_id')->merge(collect($previousItems)->pluck('product_id'))
+            ->map(fn ($id) => (int) $id)->unique()->sort()->values()->all();
+        // Serializes competing exports (and opening-stock edits) of the same products.
+        $products = Product::whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+        $available = $this->stock->finishedAvailable($ids, $existing?->id);
+
+        $requested = $this->draw($payload['items'], $payload['date'], $available);
+        $previous = $existing ? $this->draw($previousItems, $existing->date->toDateString(), $available) : [];
+
+        $shortages = [];
+        foreach ($requested as $productId => $units) {
+            foreach ($units as $unit => $qty) {
+                $have = (float) ($available[$productId][$unit] ?? 0);
+                if ($qty > ($previous[$productId][$unit] ?? 0) + 0.0005 && $have - $qty < -0.0005) {
+                    $shortages[] = [
+                        'product_id' => $productId,
+                        'product' => $products[$productId]?->name ?? "#{$productId}",
+                        'unit' => $unit,
+                        'available' => round($have, 3),
+                        'requested' => round($qty, 3),
+                        'deficit' => round($qty - $have, 3),
+                    ];
+                }
+            }
+        }
+        if ($shortages === []) {
+            return null;
+        }
+        if (empty($payload['stock_override'])) {
+            throw new StockShortageException($shortages);
+        }
+        if (! auth()->user()?->can(Permissions::TRADERS_STOCK_OVERRIDE)) {
+            throw new AuthorizationException('You are not allowed to override a stock shortage. Ask a user with the stock override permission.');
+        }
+        $reason = trim((string) ($payload['stock_override_reason'] ?? ''));
+        if ($reason === '') {
+            throw new BusinessRuleException('Give a reason for overriding the stock shortage.');
+        }
+
+        return ['shortages' => $shortages, 'reason' => $reason];
+    }
+
+    /**
+     * What lines take from stock, per product and unit: actual quantities
+     * only (the billed one, or a typed measurement of the other unit), and
+     * only for lines dated on or after the product's opening count date.
+     *
+     * @param  array<int, array{ton: float, feet: float, as_of: string|null}>  $available
+     * @return array<int, array<string, float>>
+     */
+    private function draw(array $items, string $date, array $available): array
+    {
+        $out = [];
+        foreach ($items as $item) {
+            $productId = (int) $item['product_id'];
+            $asOf = $available[$productId]['as_of'] ?? null;
+            if ($asOf !== null && $date < $asOf) {
+                continue;
+            }
+            foreach (['ton', 'feet'] as $unit) {
+                $isBilled = $item['unit'] === $unit;
+                $value = $item[$unit] ?? null;
+                if ($value === null || $value === '' || (! $isBilled && ($item['other_is_estimate'] ?? true))) {
+                    continue;
+                }
+                $out[$productId][$unit] = ($out[$productId][$unit] ?? 0) + (float) $value;
+            }
+        }
+
+        return $out;
+    }
+
+    /** Stores an authorized override on the invoice and audits it, with the shortage that was shown. */
+    private function recordOverride(TraderExport $export, ?array $override): TraderExport
+    {
+        if ($override === null) {
+            return $export;
+        }
+        $export->forceFill([
+            'stock_override_reason' => $override['reason'],
+            'stock_override_by_user_id' => auth()->id(),
+            'stock_override_at' => now(),
+            'stock_shortage' => $override['shortages'],
+        ])->save();
+
+        $this->audit->record(AuditEntity::TRADER_EXPORT, $export->id, AuditAction::STOCK_OVERRIDE, [
+            'record' => $export->invoice_no,
+            'reason' => $override['reason'],
+            'after' => ['shortages' => $override['shortages']],
+            'summary' => sprintf('Stock override on %s: %s', $export->invoice_no, collect($override['shortages'])
+                ->map(fn ($s) => sprintf('%s short %s %s', $s['product'], rtrim(rtrim(number_format($s['deficit'], 3, '.', ','), '0'), '.'), $s['unit'] === 'ton' ? 'TON' : 'Feet'))
+                ->implode('; ')),
+        ]);
+
+        return $this->fresh($export);
     }
 
     /** <PREFIX>-<YEAR>-<NNN>, per year, counting cancelled invoices so a number is never reused. */

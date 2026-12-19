@@ -5,7 +5,7 @@ import type { PaymentInput, PaymentUpdateInput, TransactionUpdateInput, Transfer
 import type { LedgerSource } from '@/features/ledger/CashBankLedger'
 import { syncAccounts, syncTransactions } from '@/services/api/sync'
 import { tradersAccountService, tradersLedgerService } from '@/services/api/tradersLedgerService'
-import { tradersService, type TradersData } from '@/services/api/tradersService'
+import { EMPTY_STOCK, tradersService, type TradersData } from '@/services/api/tradersService'
 
 /**
  * Bhuiyan Traders' books for every Traders page — one bootstrap from
@@ -28,7 +28,8 @@ const EMPTY: TradersData = {
   imports: [],
   exports: [],
   moneyReceipts: [],
-  stock: { products: [], unassigned: { ton: 0, feet: 0, count: 0 } },
+  rawMaterials: [],
+  stock: EMPTY_STOCK,
 }
 
 function errorMessage(error: unknown): string | undefined {

@@ -35,7 +35,16 @@ export interface TraderImport extends TraderQuantity {
   referenceNo?: string | null
   date: ISODate
   boatName: string
-  /** Null only on imports recorded before products were tracked. */
+  /**
+   * The raw material this import brought in (Raw Material Stock). Null only on
+   * legacy imports, recorded before raw stock existed.
+   */
+  rawMaterialId?: ID | null
+  /**
+   * Legacy imports only: the finished product it was recorded against (or
+   * null). "Legacy — Pending Classification": still counted in that product's
+   * stock, as before, until a separately approved reclassification.
+   */
   productId?: ID | null
   /** Optional; null on records saved without one. */
   nvNo?: string | null
@@ -73,6 +82,11 @@ export interface TraderExport {
   paidAmount: number
   paidAccountId: ID | null
   notes?: string | null
+  /** Set when an authorized user saved it past the available stock — with why, who, when and the shortage shown. */
+  stockOverrideReason?: string | null
+  stockOverrideByUserId?: ID | null
+  stockOverrideAt?: string | null
+  stockShortage?: StockShortage[] | null
   items: TraderExportItem[]
   createdAt: string
   updatedAt?: string
@@ -116,16 +130,117 @@ export interface TraderMoneyReceipt {
   updatedAt?: string
 }
 
-/** One unit's stock for a product — counted only from records billed in that unit, never converted. */
-export interface TraderStockLine {
-  imported: number
-  exported: number
-  available: number
+/** A raw material imports bring in (e.g. Raw Limestone). */
+export interface TraderRawMaterial {
+  id: ID
+  code: string
+  name: string
+  active: boolean
 }
 
-/** Backend-calculated Bhuiyan Traders stock (TradersStockService) — shared by the Import and Export pages. */
+/**
+ * Counted balance at the start of `asOf`. TON and Feet are independent:
+ * null = not counted in that unit (never derived from the other).
+ */
+export interface TraderOpening {
+  id: ID
+  asOf: ISODate
+  ton: number | null
+  feet: number | null
+  remarks: string | null
+  /** When it was keyed in — not the count date. */
+  createdAt?: string | null
+  updatedAt?: string | null
+}
+
+/** What removing an opening would change, from the server — nothing is changed by asking. */
+export interface OpeningRemovalPreview {
+  item: string
+  type: 'raw_material' | 'finished_product'
+  opening: TraderOpening
+  current: { ton: number; feet: number }
+  afterRemoval: { ton: number; feet: number }
+  /** Records dated before the count date that would count again. */
+  reactivatedRecords: number
+}
+
+/**
+ * Raw Material Stock in one unit. `null` on an outflow = "Not yet recorded"
+ * (no workflow yet; nothing deducted). `opening` null = not counted in this unit.
+ */
+export interface TraderRawStockUnit {
+  opening: number | null
+  imported: number
+  productionConsumption: number | null
+  rawSales: number | null
+  wastage: number | null
+  current: number
+}
+
+/** Finished Goods Stock in one unit. `produced` null = "Not yet recorded". */
+export interface TraderFinishedStockUnit {
+  opening: number | null
+  /** Imports recorded against this product before raw stock existed — counted as before. */
+  legacyImported: number
+  produced: number | null
+  exported: number
+  current: number
+}
+
+/** Per unit: records with no actual quantity in it (only estimated or none) — left out of that unit's total. */
+export interface TraderIncompleteCounts {
+  ton: number
+  feet: number
+}
+
+export interface TraderRawStock {
+  rawMaterialId: ID
+  code: string
+  name: string
+  active: boolean
+  opening: TraderOpening | null
+  ton: TraderRawStockUnit
+  feet: TraderRawStockUnit
+  imports: number
+  /** Imports dated before the count date — already in the opening. */
+  beforeOpening: number
+  incomplete: TraderIncompleteCounts
+}
+
+export interface TraderFinishedStock {
+  productId: ID
+  code: string
+  name: string
+  active: boolean
+  opening: TraderOpening | null
+  ton: TraderFinishedStockUnit
+  feet: TraderFinishedStockUnit
+  legacyImports: number
+  exportLines: number
+  beforeOpening: { legacyImports: number; exportLines: number }
+  incomplete: TraderIncompleteCounts
+}
+
+/**
+ * Backend-calculated Bhuiyan Traders stock (TradersStockService). Raw and
+ * finished goods are separate; TON and Feet are independent and count only
+ * actual quantities — never a Feet-per-TON estimate.
+ */
 export interface TraderStock {
-  products: Array<{ productId: ID; name: string; code: string; ton: TraderStockLine; feet: TraderStockLine }>
-  /** Imports recorded before products were tracked. */
-  unassigned: { ton: number; feet: number; count: number }
+  rawMaterials: TraderRawStock[]
+  finished: TraderFinishedStock[]
+  /** Legacy imports with no product — listed apart, in no stock. */
+  unassigned: { ton: number; feet: number; count: number; references: Array<string | null> }
+  /** Workflows not built yet, shown as "Not yet recorded". */
+  notRecorded: { raw: string[]; finished: string[] }
+}
+
+/** One product/unit an export would take more of than is in stock. */
+export interface StockShortage {
+  productId: ID
+  product: string
+  unit: TraderUnit
+  available: number
+  requested: number
+  deficit: number
 }

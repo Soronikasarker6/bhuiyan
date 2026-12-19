@@ -151,6 +151,8 @@ export class ApiError extends Error {
     message: string,
     public status: number,
     public errors?: Record<string, string[]>,
+    /** The whole error response, for callers that read more than the message (e.g. a stock shortage's details). */
+    public body?: unknown,
   ) {
     super(message)
   }
@@ -237,7 +239,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 
   if (!response.ok) {
     const message = body?.message ?? `Request failed (${response.status})`
-    throw new ApiError(message, response.status, body?.errors)
+    throw new ApiError(message, response.status, body?.errors, body)
   }
 
   return body as T

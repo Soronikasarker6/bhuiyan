@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { DateRangePicker } from '@/components/ui/date-range-picker'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { ImportForm } from '@/features/traders/ImportForm'
+import { ImportForm, LEGACY_LABEL } from '@/features/traders/ImportForm'
 import { QuantityText } from '@/features/traders/TonFeetFields'
 import { useTradersData } from '@/features/traders/TradersData'
 import { usePrint, printPayloadToCsv } from '@/features/reports/PrintSheet'
@@ -76,6 +76,7 @@ export default function TradersImportPage() {
           editing={editing}
           accounts={data.accounts}
           products={data.products}
+          rawMaterials={data.rawMaterials}
           feetPerTon={data.settings.feetPerTon}
           defaultUnit={data.settings.defaultUnit}
           onCancelEdit={() => { setEditing(null) }}
@@ -120,7 +121,7 @@ export default function TradersImportPage() {
                 <TableHead>Ref.</TableHead>
                 <TableHead>Date</TableHead>
                 <TableHead>Boat</TableHead>
-                <TableHead>Product</TableHead>
+                <TableHead>Stock item</TableHead>
                 <TableHead>NV No.</TableHead>
                 <TableHead>Truck No.</TableHead>
                 <TableHead>Quantity</TableHead>
@@ -136,7 +137,16 @@ export default function TradersImportPage() {
                   <TableCell className="whitespace-nowrap font-mono text-xs">{i.referenceNo ?? '—'}</TableCell>
                   <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(i.date)}</TableCell>
                   <TableCell className="font-medium">{i.boatName}</TableCell>
-                  <TableCell className="whitespace-nowrap">{data.products.find((p) => p.id === i.productId)?.name ?? <span className="text-muted-foreground">Not assigned</span>}</TableCell>
+                  <TableCell className="whitespace-nowrap">
+                    {i.rawMaterialId ? (
+                      data.rawMaterials.find((r) => r.id === i.rawMaterialId)?.name ?? 'Raw material'
+                    ) : (
+                      <span className="flex flex-col">
+                        <span>{data.products.find((p) => p.id === i.productId)?.name ?? <span className="text-muted-foreground">No product</span>}</span>
+                        <span className="text-2xs text-brass-700">{LEGACY_LABEL}</span>
+                      </span>
+                    )}
+                  </TableCell>
                   <TableCell className="whitespace-nowrap font-mono text-xs">{i.nvNo || <span className="text-muted-foreground">—</span>}</TableCell>
                   <TableCell className="whitespace-nowrap font-mono text-xs">{i.truckNo || <span className="text-muted-foreground">—</span>}</TableCell>
                   <TableCell>

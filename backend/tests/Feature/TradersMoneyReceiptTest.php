@@ -398,9 +398,9 @@ class TradersMoneyReceiptTest extends TestCase
 
     public function test_new_imports_get_a_reference_number(): void
     {
-        $product = $this->traders(fn () => \App\Models\Product::firstOrFail());
+        $raw = $this->traders(fn () => \App\Models\TraderRawMaterial::firstOrFail());
         $no = $this->postJson('/api/traders/imports', [
-            'date' => '2026-12-01', 'boat_name' => 'MV Tori', 'product_id' => $product->id, 'unit' => 'ton', 'ton' => 10, 'price_per_ton' => 100,
+            'date' => '2026-12-01', 'boat_name' => 'MV Tori', 'raw_material_id' => $raw->id, 'unit' => 'ton', 'ton' => 10, 'price_per_ton' => 100,
         ])->assertCreated()->json('reference_no');
         $this->assertSame('IMP-2026-001', $no);
     }

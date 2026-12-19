@@ -41,7 +41,7 @@ class TraderImportController extends Controller
     public function store(Request $request)
     {
         try {
-            return response()->json($this->imports->create($this->validated($request)), 201);
+            return response()->json($this->imports->create($this->validated($request, null)), 201);
         } catch (BusinessRuleException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }
@@ -49,7 +49,7 @@ class TraderImportController extends Controller
 
     public function update(Request $request, TraderImport $import)
     {
-        $data = $this->validated($request);
+        $data = $this->validated($request, $import);
         try {
             return response()->json($this->imports->update($import, $data, $data['reason'] ?? null));
         } catch (BusinessRuleException $e) {
@@ -65,13 +65,22 @@ class TraderImportController extends Controller
         return response()->json(null, 204);
     }
 
-    private function validated(Request $request): array
+    /**
+     * Imports bring in raw material: a new import names its raw material and
+     * never a finished product. A legacy import (recorded before raw stock
+     * existed) keeps its product — or none — as it is: moving it to raw stock
+     * or to another product is a reclassification that needs separate
+     * approval, so neither can be sent here.
+     */
+    private function validated(Request $request, ?TraderImport $import): array
     {
+        $legacy = $import?->isLegacy() ?? false;
+
         return $request->validate([
             'date' => ['required', 'date', 'before_or_equal:today'],
             'boat_name' => ['required', 'string', 'max:120'],
-            // Needed to count stock per product (imports made before this have none until edited).
-            'product_id' => ['required', CompanyRules::exists('products')],
+            'raw_material_id' => $legacy ? ['prohibited'] : ['required', CompanyRules::exists('trader_raw_materials')],
+            'product_id' => ['prohibited'],
             'nv_no' => ['nullable', 'string', 'max:60'],
             'truck_no' => ['nullable', 'string', 'max:40'],
             'unit' => ['required', 'in:ton,feet'],
@@ -87,6 +96,9 @@ class TraderImportController extends Controller
             'paid_account_id' => [Rule::requiredIf(fn () => (float) $request->input('paid_amount', 0) > 0), 'nullable', CompanyRules::account()],
             'notes' => ['nullable', 'string', 'max:1000'],
             'reason' => ['nullable', 'string', 'max:255'],
+        ], [
+            'raw_material_id.prohibited' => 'This import was recorded before raw material stock and is pending classification; its stock item cannot be changed here.',
+            'product_id.prohibited' => 'Imports bring in raw material, not finished products — choose the raw material.',
         ]);
     }
 }

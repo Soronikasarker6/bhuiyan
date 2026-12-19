@@ -7,7 +7,7 @@ import { PageSkeleton } from '@/components/PageSkeleton'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { QuantityText } from '@/features/traders/TonFeetFields'
-import { ProductStockOverview } from '@/features/traders/ProductStockOverview'
+import { StockOverview } from '@/features/traders/StockOverview'
 import { useTradersData } from '@/features/traders/TradersData'
 import { usePageHeader } from '@/hooks/usePageHeader'
 import { formatCurrency, formatDate, monthKeyOf, todayISO } from '@/utils/format'
@@ -17,7 +17,8 @@ import { customerDues, exportTotals, importTotals, qty } from '@/utils/tradersRe
 /**
  * /bhuiyantraders — Bhuiyan Traders at a glance. Every figure comes from
  * Traders' own records (the /traders bootstrap); nothing of Bhuiyan
- * Industry's is loaded here. No stock figure: Traders does not track stock.
+ * Industry's is loaded here. Stock is the backend's: Raw Material Stock and
+ * Finished Goods Stock, shown as two separate sections.
  */
 export default function TradersDashboardPage() {
   const { data, loading } = useTradersData()
@@ -55,7 +56,7 @@ export default function TradersDashboardPage() {
         <StatCard label="Cash + bank" icon={Coins} value={n(balances.combined)} />
       </StatGrid>
 
-      <ProductStockOverview stock={data.stock} />
+      <StockOverview stock={data.stock} />
 
       <div className="grid gap-4 xl:grid-cols-2">
         <Section title="Recent imports" actions={<Button asChild size="sm" variant="secondary" className="border border-primary-700"><Link to="/bhuiyantraders/import">All imports</Link></Button>} noPadding>

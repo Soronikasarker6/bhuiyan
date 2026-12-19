@@ -21,6 +21,11 @@ use Illuminate\Support\Facades\DB;
  *   transactions.trader_import_id and kept in step on edit and delete; it can
  *   only change from here (LedgerService refuses to edit it directly).
  *
+ * Stock: an import brings in raw material (`raw_material_id`) and adds to
+ * Raw Material Stock only — never to a finished product. A legacy import
+ * (recorded before raw stock existed, with a finished product or none) keeps
+ * that as it is on every edit: reclassifying it needs separate approval.
+ *
  * Runs in the Traders company context (route group), so every query and new
  * row is Traders'.
  */
@@ -36,7 +41,11 @@ class TradersImportService
     public function create(array $payload): TraderImport
     {
         return DB::transaction(function () use ($payload) {
-            $import = TraderImport::create($this->attributes($payload) + ['reference_no' => $this->nextReferenceNo($payload['date'])]);
+            $import = TraderImport::create($this->attributes($payload) + [
+                'reference_no' => $this->nextReferenceNo($payload['date']),
+                'raw_material_id' => $payload['raw_material_id'],
+                'product_id' => null,
+            ]);
             $this->syncPayment($import, $payload);
 
             $this->audit->record(AuditEntity::TRADER_IMPORT, $import->id, AuditAction::CREATE, [
@@ -56,7 +65,9 @@ class TradersImportService
             // Editing keeps the factor the record was made with unless the
             // estimate is recalculated, so changing Settings later never
             // rewrites history.
-            $import->update($this->attributes($payload, $import->feet_per_ton));
+            // A legacy import keeps its product (or none); a raw import may change raw material.
+            $item = $import->isLegacy() ? [] : ['raw_material_id' => $payload['raw_material_id']];
+            $import->update($this->attributes($payload, $import->feet_per_ton) + $item);
             $this->syncPayment($import, $payload);
 
             $this->audit->recordUpdate(AuditEntity::TRADER_IMPORT, $import->id, $before, $import->fresh('payment'), [
@@ -103,7 +114,6 @@ class TradersImportService
         return $qty + [
             'date' => $p['date'],
             'boat_name' => trim($p['boat_name']),
-            'product_id' => $p['product_id'],
             'unit' => $p['unit'],
             'price_per_ton' => $p['price_per_ton'] ?? null,
             'price_per_feet' => $p['price_per_feet'] ?? null,

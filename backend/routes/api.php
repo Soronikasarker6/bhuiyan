@@ -21,6 +21,7 @@ use App\Http\Controllers\Api\RawMaterialController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\RoleController;
 use App\Http\Controllers\Api\TraderMoneyReceiptController;
+use App\Http\Controllers\Api\TraderOpeningStockController;
 use App\Http\Controllers\Api\SaleController;
 use App\Http\Controllers\Api\ShipmentController;
 use App\Http\Controllers\Api\ShipmentCycleController;
@@ -292,6 +293,16 @@ Route::middleware(['auth:sanctum', 'company:industry', 'account'])->group(functi
             ->middlewareFor('store', 'permission:'.P::TRADERS_IMPORT_CREATE)
             ->middlewareFor('update', 'permission:'.P::TRADERS_IMPORT_EDIT)
             ->middlewareFor('destroy', 'permission:'.P::TRADERS_IMPORT_DELETE);
+        // Stock: raw material and finished goods, and their opening balances.
+        Route::get('stock', [TraderOpeningStockController::class, 'stock'])
+            ->middleware('permission:'.P::TRADERS_DASHBOARD_VIEW);
+        Route::put('opening-stocks', [TraderOpeningStockController::class, 'save'])
+            ->middleware('permission:'.P::TRADERS_SETTINGS_EDIT);
+        Route::get('opening-stocks/{openingStock}/removal-preview', [TraderOpeningStockController::class, 'removalPreview'])
+            ->middleware('permission:'.P::TRADERS_SETTINGS_EDIT);
+        Route::delete('opening-stocks/{openingStock}', [TraderOpeningStockController::class, 'destroy'])
+            ->middleware('permission:'.P::TRADERS_SETTINGS_EDIT);
+
         Route::get('exports/next-invoice-no', [TraderExportController::class, 'nextInvoiceNo'])
             ->middleware('permission:'.P::TRADERS_EXPORT_CREATE);
         Route::apiResource('exports', TraderExportController::class)->except('show')

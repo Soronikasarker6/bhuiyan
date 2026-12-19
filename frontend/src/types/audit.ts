@@ -16,6 +16,7 @@ export type AuditActionName =
   | 'VOID'
   | 'RESTORE'
   | 'TRANSFER'
+  | 'STOCK_OVERRIDE'
   | 'CLOSE_SHIPMENT'
   | 'REOPEN_SHIPMENT'
   | 'CLOSE_MONTH'

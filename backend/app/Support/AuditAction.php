@@ -31,6 +31,9 @@ class AuditAction
     /** A Cash→Bank / Bank→Cash / Bank→Bank move, audited as the one logical operation both legs are. */
     public const TRANSFER = 'TRANSFER';
 
+    /** Bhuiyan Traders: an export saved past the available stock by an authorized user, with a reason. */
+    public const STOCK_OVERRIDE = 'STOCK_OVERRIDE';
+
     public const CLOSE_SHIPMENT = 'CLOSE_SHIPMENT';
 
     public const REOPEN_SHIPMENT = 'REOPEN_SHIPMENT';

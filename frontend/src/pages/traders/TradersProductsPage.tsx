@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input'
 import { Badge, Switch } from '@/components/ui/misc'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useTradersData } from '@/features/traders/TradersData'
+import { OpeningStockPanel } from '@/features/traders/OpeningStockPanel'
 import { usePageHeader } from '@/hooks/usePageHeader'
 import { usePermission } from '@/hooks/useAuth'
 import { PERMISSIONS } from '@/constants/permissions'
@@ -24,6 +25,8 @@ const blank: ProductInput = { name: '', code: '', unit: 'Ton', active: true, def
  * Industry's). Products are never deleted: invoices refer to them, so a
  * product that's no longer sold is deactivated — it disappears from new
  * export lines but keeps its history.
+ *
+ * Opening stock for each raw material and product is entered here too.
  */
 export default function TradersProductsPage() {
   const { data, loading, save } = useTradersData()
@@ -42,7 +45,7 @@ export default function TradersProductsPage() {
 
   usePageHeader({
     title: 'Products',
-    description: 'Products default rates.',
+    description: 'Products, default rates and opening stock.',
   })
 
   if (loading) return <PageSkeleton />
@@ -160,6 +163,15 @@ export default function TradersProductsPage() {
           </Table>
         )}
       </Section>
+
+      <OpeningStockPanel
+        stock={data.stock}
+        canEdit={canEdit}
+        onSave={(input) => save(() => tradersService.saveOpeningStock(input), 'Opening stock saved')}
+        onRemove={(id, reason) => save(() => tradersService.removeOpeningStock(id, reason), 'Opening stock removed')}
+        loadRemovalPreview={(id) => tradersService.openingRemovalPreview(id)}
+      />
+
       <ConfirmDialog
         open={removing !== null}
         onOpenChange={(open) => !open && setRemoving(null)}

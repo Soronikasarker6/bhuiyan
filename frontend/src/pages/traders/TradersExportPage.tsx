@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
+import { toast } from 'sonner'
 import { ChevronDown, ChevronRight, Coins, FileText, HandCoins, Pencil, Receipt, Search, Trash2, Users, Wallet } from 'lucide-react'
 import { Section } from '@/components/PageHeader'
 import { StatCard, StatGrid } from '@/components/StatCard'
@@ -15,13 +16,14 @@ import { DateRangePicker } from '@/components/ui/date-range-picker'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ExportForm } from '@/features/traders/ExportForm'
+import { StockShortageDialog } from '@/features/traders/StockShortageDialog'
 import { QuantityText } from '@/features/traders/TonFeetFields'
 import { useTradersData } from '@/features/traders/TradersData'
 import { usePrint, printPayloadToCsv } from '@/features/reports/PrintSheet'
 import { usePageHeader } from '@/hooks/usePageHeader'
 import { usePermission } from '@/hooks/useAuth'
 import { PERMISSIONS } from '@/constants/permissions'
-import { tradersService } from '@/services/api/tradersService'
+import { stockShortageOf, tradersService, type ExportInput, type StockShortageError } from '@/services/api/tradersService'
 import type { TraderExport } from '@/types'
 import { downloadTextFile } from '@/utils/download'
 import { formatCurrency, formatDate, todayISO } from '@/utils/format'
@@ -32,11 +34,12 @@ const ALL = '__all__'
 
 /** /bhuiyantraders/export — Bhuiyan Traders' sales invoices and customer dues. */
 export default function TradersExportPage() {
-  const { data, loading, save } = useTradersData()
+  const { data, loading, save, refresh } = useTradersData()
   const { print } = usePrint()
   const canCreate = usePermission(PERMISSIONS.TRADERS_EXPORT_CREATE)
   const canEdit = usePermission(PERMISSIONS.TRADERS_EXPORT_EDIT)
   const canDelete = usePermission(PERMISSIONS.TRADERS_EXPORT_DELETE)
+  const canOverride = usePermission(PERMISSIONS.TRADERS_STOCK_OVERRIDE)
 
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
@@ -49,6 +52,8 @@ export default function TradersExportPage() {
   const [expanded, setExpanded] = useState<string | null>(null)
   const [invoiceNo, setInvoiceNo] = useState('')
   const [payment, setPayment] = useState<{ customerId: string; amount: string; date: string; accountId: string } | null>(null)
+  // A save the server refused for lack of stock, waiting on the user's decision in the shortage dialog.
+  const [shortage, setShortage] = useState<{ info: StockShortageError; override: (reason: string) => Promise<boolean>; settle: (saved: boolean) => void } | null>(null)
 
   // The next number is the server's to give; this only previews it on the form.
   useEffect(() => {
@@ -87,6 +92,37 @@ export default function TradersExportPage() {
   ].filter(Boolean).join(' · ')
   const report = () => exportReport(filtered, data.customers, data.products, { rangeLabel: filterLabel, brand, footnote: data.settings.pdfFooterNote })
 
+  /**
+   * Saves the invoice. When the server refuses it for lack of stock, the
+   * shortage dialog opens and this resolves only once the user has either
+   * overridden it (authorized users, with a reason) or gone back to the form.
+   */
+  const saveExport = async (input: ExportInput): Promise<boolean> => {
+    const target = editing
+    const write = (body: ExportInput) => (target ? tradersService.updateExport(target.id, body) : tradersService.createExport(body))
+    const success = target ? `Invoice ${target.invoiceNo} corrected` : 'Export recorded'
+    try {
+      await write(input)
+    } catch (e) {
+      const info = stockShortageOf(e)
+      if (!info) {
+        toast.error('Could not save', { description: e instanceof Error ? e.message : undefined })
+        await refresh()
+        return false
+      }
+      return new Promise<boolean>((settle) =>
+        setShortage({
+          info,
+          settle,
+          override: (reason) => save(() => write({ ...input, stock_override: true, stock_override_reason: reason }), `${success} — stock override recorded`),
+        }),
+      )
+    }
+    await refresh()
+    toast.success(success)
+    return true
+  }
+
   usePageHeader({
     title: 'Export',
     description: 'Invoices billed per line in TON or Feet.',
@@ -117,9 +153,7 @@ export default function TradersExportPage() {
           defaultUnit={data.settings.defaultUnit}
           onCancelEdit={() => { setEditing(null) }}
           onSubmit={async (input) => {
-            const ok = editing
-              ? await save(() => tradersService.updateExport(editing.id, input), `Invoice ${editing.invoiceNo} corrected`)
-              : await save(() => tradersService.createExport(input), 'Export recorded')
+            const ok = await saveExport(input)
             if (ok) { setEditing(null) }
             return ok
           }}
@@ -248,6 +282,11 @@ export default function TradersExportPage() {
                             </div>
                           ) : null}
                           {e.notes && <p className="mt-2 text-2xs text-muted-foreground">{e.notes}</p>}
+                          {e.stockOverrideReason && (
+                            <p className="mt-2 text-2xs text-destructive">
+                              Saved past the available stock (override{e.stockOverrideAt ? `, ${formatDate(e.stockOverrideAt.slice(0, 10))}` : ''}): {e.stockOverrideReason}
+                            </p>
+                          )}
                         </TableCell>
                       </TableRow>
                     )}
@@ -326,6 +365,22 @@ export default function TradersExportPage() {
           </div>
         )}
       </ConfirmDialog>
+
+      <StockShortageDialog
+        open={shortage !== null}
+        shortages={shortage?.info.shortages ?? []}
+        canOverride={Boolean(shortage?.info.canOverride && canOverride)}
+        onClose={() => {
+          shortage?.settle(false)
+          setShortage(null)
+        }}
+        onOverride={async (reason) => {
+          if (!shortage) return
+          const saved = await shortage.override(reason)
+          shortage.settle(saved)
+          setShortage(null)
+        }}
+      />
 
       <ReasonDialog
         open={cancelling !== null}

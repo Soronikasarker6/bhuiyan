@@ -113,6 +113,7 @@ export const PERMISSIONS = {
   TRADERS_RECEIPTS_CREATE: 'TRADERS_RECEIPTS_CREATE',
   TRADERS_RECEIPTS_EDIT: 'TRADERS_RECEIPTS_EDIT',
   TRADERS_RECEIPTS_DELETE: 'TRADERS_RECEIPTS_DELETE',
+  TRADERS_STOCK_OVERRIDE: 'TRADERS_STOCK_OVERRIDE',
   TRADERS_SETTINGS_VIEW: 'TRADERS_SETTINGS_VIEW',
   TRADERS_SETTINGS_EDIT: 'TRADERS_SETTINGS_EDIT',
   /** Bhuiyan Traders' own Audit History — Admin-only, like AUDIT_VIEW is for Industry. */
@@ -226,6 +227,8 @@ export const PERMISSION_GROUPS: Array<{ label: string; permissions: Permission[]
     label: 'Traders — Money Receipts',
     permissions: [PERMISSIONS.TRADERS_RECEIPTS_VIEW, PERMISSIONS.TRADERS_RECEIPTS_CREATE, PERMISSIONS.TRADERS_RECEIPTS_EDIT, PERMISSIONS.TRADERS_RECEIPTS_DELETE],
   },
+  // Selling past the available stock, with a reason (audited). Admin by default; its own group so it is granted on purpose.
+  { label: 'Traders — Stock override', permissions: [PERMISSIONS.TRADERS_STOCK_OVERRIDE] },
   { label: 'Traders — Settings', permissions: [PERMISSIONS.TRADERS_SETTINGS_VIEW, PERMISSIONS.TRADERS_SETTINGS_EDIT] },
   { label: 'Traders — Audit History', permissions: [PERMISSIONS.TRADERS_AUDIT_VIEW] },
 ]

@@ -12,6 +12,7 @@ use App\Models\Product;
 use App\Models\TraderExport;
 use App\Models\TraderImport;
 use App\Models\TraderMoneyReceipt;
+use App\Models\TraderRawMaterial;
 use App\Models\Transaction;
 use App\Services\AuditLogger;
 use App\Services\Traders\TradersSettings;
@@ -49,6 +50,7 @@ class TradersController extends Controller
             'exports' => TraderExport::with(['items', 'customer', 'ledgerEntries'])->orderByDesc('date')->orderByDesc('id')
                 ->get()->each->makeHidden('ledgerEntries'),
             'moneyReceipts' => TraderMoneyReceipt::orderByDesc('date')->orderByDesc('id')->get(),
+            'rawMaterials' => TraderRawMaterial::orderBy('id')->get(),
             'stock' => $this->stock->summary(),
         ]);
     }

@@ -161,6 +161,13 @@ class Permissions
 
     public const TRADERS_RECEIPTS_DELETE = 'TRADERS_RECEIPTS_DELETE';
 
+    /**
+     * Save an export that takes more finished goods than are in stock, with a
+     * reason (audited). Admin by default; other roles only when granted in
+     * Traders Settings → Roles — see RoleSeeder::ADMIN_ONLY.
+     */
+    public const TRADERS_STOCK_OVERRIDE = 'TRADERS_STOCK_OVERRIDE';
+
     /** Traders company profile, products, customers, accounts, categories, units/pricing, PDF preferences. */
     public const TRADERS_SETTINGS_VIEW = 'TRADERS_SETTINGS_VIEW';
 

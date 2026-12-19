@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input, Textarea } from '@/components/ui/input'
 import { DatePicker } from '@/components/ui/date-picker'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import type { Account, Product, TraderImport, TraderUnit } from '@/types'
+import type { Account, Product, TraderImport, TraderRawMaterial, TraderUnit } from '@/types'
 import type { ImportInput } from '@/services/api/tradersService'
 import { formatCurrency, todayISO } from '@/utils/format'
 import { fromRecord, initialTonFeet, toPayload, UNIT_LABEL, type TonFeetState } from '@/utils/tonFeet'
@@ -22,12 +22,19 @@ const NO_ACCOUNT = '__none__'
  * Billed in one unit; Total = quantity × that unit's price (the other unit's
  * price can be noted but is not used). "Paid now" posts a Cash Out from the
  * chosen Traders account; any remainder is shown as unpaid.
+ *
+ * An import brings in raw material and adds to Raw Material Stock — never to
+ * a finished product. A legacy import (recorded before raw stock existed)
+ * shows its product read-only as "Legacy — Pending Classification": it is
+ * kept as it is, and reclassifying it needs separate approval.
  */
+export const LEGACY_LABEL = 'Legacy — Pending Classification'
 export function ImportForm({
   open,
   editing,
   accounts,
   products,
+  rawMaterials,
   feetPerTon,
   defaultUnit,
   onSubmit,
@@ -37,7 +44,9 @@ export function ImportForm({
   open: boolean
   editing: TraderImport | null
   accounts: Account[]
+  /** Only to name a legacy import's product. */
   products: Product[]
+  rawMaterials: TraderRawMaterial[]
   feetPerTon: number
   defaultUnit: TraderUnit
   onSubmit: (input: ImportInput) => Promise<boolean>
@@ -45,7 +54,8 @@ export function ImportForm({
 }) {
   const [date, setDate] = useState(todayISO())
   const [boat, setBoat] = useState('')
-  const [productId, setProductId] = useState('')
+  const firstRaw = () => (rawMaterials.filter((r) => r.active).length === 1 ? rawMaterials.find((r) => r.active)!.id : '')
+  const [rawMaterialId, setRawMaterialId] = useState(firstRaw)
   const [nvNo, setNvNo] = useState('')
   const [truckNo, setTruckNo] = useState('')
   const [qty, setQty] = useState<TonFeetState>(initialTonFeet(defaultUnit))
@@ -61,7 +71,7 @@ export function ImportForm({
   const reset = () => {
     setDate(todayISO())
     setBoat('')
-    setProductId('')
+    setRawMaterialId(firstRaw())
     setNvNo('')
     setTruckNo('')
     setQty(initialTonFeet(defaultUnit))
@@ -83,7 +93,7 @@ export function ImportForm({
     }
     setDate(editing.date)
     setBoat(editing.boatName)
-    setProductId(editing.productId ?? '')
+    setRawMaterialId(editing.rawMaterialId ?? '')
     // Loaded from the record, so saving an edit never clears them by accident.
     setNvNo(editing.nvNo ?? '')
     setTruckNo(editing.truckNo ?? '')
@@ -98,6 +108,9 @@ export function ImportForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editing])
 
+  const legacy = Boolean(editing && !editing.rawMaterialId)
+  const legacyProduct = editing?.productId ? products.find((p) => p.id === editing.productId)?.name ?? 'Unknown product' : null
+  const rawOptions = rawMaterials.filter((r) => r.active || r.id === rawMaterialId)
   const price = Number(qty.unit === 'ton' ? priceTon : priceFeet) || 0
   const total = Math.round((Number(qty.quantity) || 0) * price * 100) / 100
   const paidNumber = Number(paid) || 0
@@ -105,7 +118,7 @@ export function ImportForm({
   const validate = () => {
     const next: Record<string, string> = {}
     if (!boat.trim()) next.boat = 'Enter the boat name'
-    if (!productId) next.product = 'Choose the product'
+    if (!legacy && !rawMaterialId) next.rawMaterial = 'Choose the raw material'
     if (!(Number(qty.quantity) > 0)) next.qty = `Enter the quantity in ${UNIT_LABEL[qty.unit]}`
     if (!(price >= 0) || (qty.unit === 'ton' ? priceTon : priceFeet) === '') next.price = `Enter the price per ${UNIT_LABEL[qty.unit]}`
     if (paidNumber < 0) next.paid = 'Paid amount cannot be negative'
@@ -122,7 +135,8 @@ export function ImportForm({
     const ok = await onSubmit({
       date,
       boat_name: boat.trim(),
-      product_id: productId,
+      // A legacy import keeps its product (or none): nothing is sent for it.
+      ...(legacy ? {} : { raw_material_id: rawMaterialId }),
       nv_no: nvNo.trim() || null,
       truck_no: truckNo.trim() || null,
       ...toPayload(qty),
@@ -141,7 +155,7 @@ export function ImportForm({
   // A new import with anything typed, or a correction with a reason typed, is worth a prompt before it is thrown away.
   const dirty = editing
     ? reason.trim() !== ''
-    : Boolean(boat.trim() || productId || nvNo.trim() || truckNo.trim() || qty.quantity || priceTon || priceFeet || paid || notes.trim())
+    : Boolean(boat.trim() || nvNo.trim() || truckNo.trim() || qty.quantity || priceTon || priceFeet || paid || notes.trim())
 
   const requestClose = () => {
     if (busy) return
@@ -196,21 +210,33 @@ export function ImportForm({
             <Field required label="Boat name" htmlFor="imp-boat" error={errors.boat}>
               <Input id="imp-boat" className={L} value={boat} placeholder="MV Sonar Tori" onChange={(e) => setBoat(e.target.value)} aria-invalid={Boolean(errors.boat)} />
             </Field>
-            <Field required label="Product" htmlFor="imp-product" error={errors.product} hint={editing && !editing.productId ? 'Recorded before products were tracked — choose one' : undefined}>
-              <Select value={productId} onValueChange={setProductId}>
-                <SelectTrigger id="imp-product" className={L}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="">Choose a product</SelectItem>
-                  {products.map((p) => (
-                    <SelectItem key={p.id} value={p.id}>
-                      {p.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
+{legacy ? (
+              <Field label="Stock item" htmlFor="imp-legacy" hint="Recorded before raw material stock. Kept as it is — reclassifying needs separate approval.">
+                <Input
+                  id="imp-legacy"
+                  className={`${L} bg-secondary/40 text-muted-foreground`}
+                  readOnly
+                  tabIndex={-1}
+                  value={`${LEGACY_LABEL}: ${legacyProduct ?? 'no product'}`}
+                />
+              </Field>
+            ) : (
+              <Field required label="Raw material" htmlFor="imp-raw" error={errors.rawMaterial} hint="Adds to Raw Material Stock">
+                <Select value={rawMaterialId} onValueChange={setRawMaterialId}>
+                  <SelectTrigger id="imp-raw" className={L}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="">Choose the raw material</SelectItem>
+                    {rawOptions.map((r) => (
+                      <SelectItem key={r.id} value={r.id}>
+                        {r.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+            )}
           </div>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <Field label="NV No. (optional)" htmlFor="imp-nv">

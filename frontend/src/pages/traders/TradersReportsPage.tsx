@@ -25,8 +25,8 @@ interface ReportCard {
 
 /**
  * /bhuiyantraders/reports — Bhuiyan Traders' reports, built only from
- * Traders' records, for the chosen date range, as PDF or CSV. There is no
- * stock report: Traders does not track stock.
+ * Traders' records, for the chosen date range, as PDF or CSV. Stock (raw
+ * material and finished goods) is shown on the Dashboard.
  */
 export default function TradersReportsPage() {
   const { data, loading } = useTradersData()
