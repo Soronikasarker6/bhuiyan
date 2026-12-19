@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { BookText, Receipt, Scale, Wallet } from 'lucide-react'
+import { BookText, Receipt, ReceiptText, Scale, Wallet } from 'lucide-react'
 import { toast } from 'sonner'
 import { Section } from '@/components/PageHeader'
 import { PageSkeleton } from '@/components/PageSkeleton'
@@ -20,6 +20,7 @@ import {
   customerLedgerStatementCsv,
   customerLedgerStatementPrintRows,
   customerDisplayLabel,
+  customerLedgerMovement,
   customerNameOf,
   customerPartyPrint,
   dueOrAdvancePrint,
@@ -39,7 +40,8 @@ const TYPE_OPTIONS: Array<{ value: CustomerTxnType | typeof ALL; label: string }
   { value: 'refund', label: 'Refund' },
   { value: 'opening_balance', label: 'Opening Balance' },
   { value: 'sale_reversal', label: 'Sale Reversal' },
-  { value: 'other', label: 'Other' },
+  // Money Receipt transport charges are written as `other`.
+  { value: 'other', label: 'Other charges' },
 ]
 
 /**
@@ -78,7 +80,7 @@ export default function CustomerLedgerPage() {
   )
 
   /*
-   * The account summary — Opening + Sales − Payments = Closing.
+   * The account summary — Opening + Sales + Other charges − Payments = Closing.
    *
    * Scoped by customer and date but deliberately *not* by the type dropdown:
    * that dropdown narrows which rows you are reading, while these four
@@ -96,10 +98,16 @@ export default function CustomerLedgerPage() {
     [data.customerTransactions, customerId, from, to],
   )
 
-  const movement = useMemo(
-    () => scoped.reduce((sum, t) => ({ debit: sum.debit + t.debit, credit: sum.credit + t.credit }), { debit: 0, credit: 0 }),
-    [scoped],
-  )
+  // Sales are invoice debits only; transport charges and other non-sale
+  // debits are shown on their own card. The closing balance still uses every
+  // debit, so nothing about the balance changes.
+  const movement = useMemo(() => customerLedgerMovement(scoped), [scoped])
+  const showOtherCharges = movement.otherCharges > 0.004
+  const otherChargesNote = [
+    movement.transport > 0.004 ? `Transport ${formatCurrency(movement.transport)}` : null,
+    movement.opening > 0.004 ? `Opening balance ${formatCurrency(movement.opening)}` : null,
+    movement.otherCharges - movement.transport - movement.opening > 0.004 ? `Other ${formatCurrency(movement.otherCharges - movement.transport - movement.opening)}` : null,
+  ].filter(Boolean).join(' · ')
 
   const opening = useMemo(
     () => openingBalanceTotal(data.customerTransactions, from || undefined, customerId === ALL ? undefined : customerId),
@@ -141,12 +149,14 @@ export default function CustomerLedgerPage() {
 
   const exportPayments = useMemo(
     () =>
-      // Payments and sale reversals — every credit against the statement's invoices.
+      // Payments and sale reversals — every credit against the statement's
+      // invoices — plus other charges (a Money Receipt's transport cost),
+      // which the customer is billed for and that receipt's payment covers.
       filterCustomerTransactions(data.customerTransactions, {
         customerId: customerId === ALL ? undefined : customerId,
         from: from || undefined,
         to: to || undefined,
-      }).filter((t) => t.type === 'payment' || t.type === 'sale_reversal'),
+      }).filter((t) => t.type === 'payment' || t.type === 'sale_reversal' || t.type === 'other'),
     [data.customerTransactions, customerId, from, to],
   )
 
@@ -162,8 +172,9 @@ export default function CustomerLedgerPage() {
    */
   const statementDue = useMemo(() => {
     const totalAmount = exportSales.reduce((sum, s) => sum + s.totalAmount, 0)
+    const otherCharges = exportPayments.reduce((sum, t) => sum + (t.type === 'other' ? t.debit : 0), 0)
     const totalCredit = exportPayments.reduce((sum, t) => sum + t.credit, 0)
-    const balance = opening + totalAmount - totalCredit
+    const balance = opening + totalAmount + otherCharges - totalCredit
     return { totalDue: Math.max(0, balance), availableAdvance: Math.max(0, -balance) }
   }, [exportSales, exportPayments, opening])
 
@@ -200,7 +211,7 @@ export default function CustomerLedgerPage() {
 
   return (
     <div>
-      <StatGrid columns={from ? 4 : 3} className="mb-4">
+      <StatGrid columns={((from ? 4 : 3) + (showOtherCharges ? 1 : 0)) as 3 | 4 | 5} className="mb-4">
         {from && (
           <StatCard
             label={`Opening balance · before ${formatDate(from)}`}
@@ -209,7 +220,16 @@ export default function CustomerLedgerPage() {
             value={<Money value={opening} size="2xl" weight="bold" />}
           />
         )}
-        <StatCard label="Total out (sales)" icon={Receipt} accent="primary" value={<Money value={movement.debit} size="2xl" weight="bold" tone="negative" />} />
+        <StatCard label="Total out (sales)" icon={Receipt} accent="primary" value={<Money value={movement.sales} size="2xl" weight="bold" tone="negative" />} />
+        {showOtherCharges && (
+          <StatCard
+            label="Other charges"
+            icon={ReceiptText}
+            accent="brass"
+            value={<Money value={movement.otherCharges} size="2xl" weight="bold" tone="negative" />}
+            footer={<span className="text-2xs text-muted-foreground">{otherChargesNote} — not sales</span>}
+          />
+        )}
         <StatCard label="Total in (payments)" icon={Wallet} accent="success" value={<Money value={movement.credit} size="2xl" weight="bold" tone="positive" />} />
         <StatCard
           label={customerId === ALL ? 'Closing balance · all customers' : 'Closing balance'}

@@ -183,7 +183,13 @@ export interface CustomerLedgerStatementRow {
   credit?: number
 }
 
-/** A customer's sales (exploded to one row per item) and payments, oldest first. */
+/**
+ * A customer's sales (exploded to one row per item), other charges and
+ * payments, oldest first. An other charge (type `other` — a Money Receipt's
+ * transport cost) is billed to the customer like a sale, so it is a Total
+ * row: leaving it out while its receipt's payment (which includes it) is
+ * credited would understate the due.
+ */
 export function buildCustomerLedgerStatementRows(
   sales: SaleSummary[],
   transactions: CustomerTransaction[],
@@ -205,6 +211,18 @@ export function buildCustomerLedgerStatementRows(
     })),
   )
 
+  const chargeRows = transactions
+    .filter((t) => t.type === 'other' && t.debit > 0)
+    .map((t) => ({
+      id: t.id,
+      date: t.date,
+      createdAt: t.createdAt,
+      invoice: t.reference,
+      customerName: customerNameOfId(t.customerId),
+      detail: t.description?.trim() || 'OTHER CHARGE',
+      amount: t.debit,
+    }))
+
   // A reversal is a credit too: the reversed invoice stays on the statement
   // (it was raised), and this row cancels it on the date it was reversed.
   const paymentRows = transactions
@@ -219,7 +237,7 @@ export function buildCustomerLedgerStatementRows(
       credit: t.credit,
     }))
 
-  return [...saleRows, ...paymentRows]
+  return [...saleRows, ...chargeRows, ...paymentRows]
     .sort((a, b) => {
       if (a.date !== b.date) return a.date < b.date ? -1 : 1
       if (a.createdAt !== b.createdAt) return a.createdAt < b.createdAt ? -1 : 1
@@ -383,7 +401,10 @@ export interface CustomerSettlement {
  *
  * The rule, walking the account in date order:
  *
- *   1. A credit settles its own invoice first, when it names one.
+ *   1. A credit settles its own invoice first, when it names one — or its
+ *      own charge, when it names one (`chargeTransactionId`: a Money
+ *      Receipt's payment naming its transport charge), so only the receipt
+ *      amount reaches the invoices, never the Grand Total.
  *   2. Anything left over settles the oldest outstanding charge, then the
  *      next — FIFO, the way a running account is normally applied.
  *   3. Credit with nothing left to settle stays in hand as advance, and
@@ -425,12 +446,29 @@ export function allocateCustomerCredit(transactions: CustomerTransaction[]): Cus
     if (saleId) saleTotal.set(saleId, (saleTotal.get(saleId) ?? 0) + t.debit)
   }
 
+  // Non-sale charges a credit can name. Live rows only — a voided charge is
+  // not here, so its payment's credit simply stays free.
+  const chargeDebit = new Map<ID, number>()
+  for (const t of rows) {
+    if (!saleIdOf(t) && t.debit > 0) chargeDebit.set(t.id, t.debit)
+  }
+
   const earmarked = new Map<ID, number>()
-  /** What is left of each credit row once its own invoice has taken its share. */
+  const earmarkedCharge = new Map<ID, number>()
+  /** What is left of each credit row once its own invoice (or charge) has taken its share. */
   const freeCredit = new Map<ID, number>()
 
   for (const t of rows) {
     if (t.credit <= 0) continue
+
+    const charge = t.chargeTransactionId
+    if (charge && chargeDebit.has(charge)) {
+      const room = (chargeDebit.get(charge) ?? 0) - (earmarkedCharge.get(charge) ?? 0)
+      const applied = Math.max(0, Math.min(t.credit, room))
+      if (applied > 0) add(earmarkedCharge, charge, applied)
+      freeCredit.set(t.id, t.credit - applied)
+      continue
+    }
 
     const target = t.referenceSaleId
     if (target && saleTotal.has(target)) {
@@ -458,7 +496,7 @@ export function allocateCustomerCredit(transactions: CustomerTransaction[]): Cus
   for (const t of rows) {
     if (t.debit > 0) {
       const saleId = saleIdOf(t)
-      let outstanding = t.debit - (saleId ? (earmarked.get(saleId) ?? 0) : 0)
+      let outstanding = t.debit - (saleId ? (earmarked.get(saleId) ?? 0) : (earmarkedCharge.get(t.id) ?? 0))
 
       if (outstanding > EPSILON) {
         const fromPool = Math.min(pool, outstanding)
@@ -703,6 +741,46 @@ export interface CustomerTxnFilters {
   type?: CustomerTxnType
   from?: string
   to?: string
+}
+
+/**
+ * What moved on the account in a range — the Customer Ledger page's summary.
+ *
+ * `sales` is invoice debits only (type `sale`). Every other debit — a Money
+ * Receipt's transport charge (type `other`), an opening balance dated inside
+ * the range, a refund — is not a sale, so it is kept apart in `otherCharges`
+ * (with `transport` / `opening` broken out) instead of inflating Sales. The
+ * figures still reconcile: `debit = sales + otherCharges`, and the closing
+ * balance is opening + debit − credit, exactly as before.
+ */
+export interface CustomerLedgerMovement {
+  /** Sale debits only. */
+  sales: number
+  /** Every non-sale debit. */
+  otherCharges: number
+  /** Of `otherCharges`: charges of type `other` — Money Receipt transport. */
+  transport: number
+  /** Of `otherCharges`: opening-balance entries dated inside the range. */
+  opening: number
+  /** All debits (sales + other charges). */
+  debit: number
+  /** All credits — payments and sale reversals. */
+  credit: number
+}
+
+export function customerLedgerMovement(transactions: CustomerTransaction[]): CustomerLedgerMovement {
+  const m: CustomerLedgerMovement = { sales: 0, otherCharges: 0, transport: 0, opening: 0, debit: 0, credit: 0 }
+  for (const t of transactions) {
+    m.debit += t.debit
+    m.credit += t.credit
+    if (t.type === 'sale') m.sales += t.debit
+    else {
+      m.otherCharges += t.debit
+      if (t.type === 'other') m.transport += t.debit
+      if (t.type === 'opening_balance') m.opening += t.debit
+    }
+  }
+  return m
 }
 
 export function filterCustomerTransactions(

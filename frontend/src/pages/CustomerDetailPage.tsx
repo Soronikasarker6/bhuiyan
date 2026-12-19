@@ -21,6 +21,7 @@ import { PERMISSIONS } from '@/constants/permissions'
 import { buildSaleSummaries } from '@/utils/sales'
 import {
   buildCustomerLedgerStatementRows,
+  customerLedgerMovement,
   CUSTOMER_LEDGER_STATEMENT_COLUMNS,
   customerLedgerStatementCsv,
   customerLedgerStatementPrintRows,
@@ -69,6 +70,9 @@ export default function CustomerDetailPage() {
   )
 
   const totals = useMemo(() => customerTotals(transactions), [transactions])
+  // Money Receipt transport charges: billed to the customer but not sales, so
+  // they are noted beside Total sales (Total paid includes what paid them).
+  const transportCharges = useMemo(() => customerLedgerMovement(transactions).transport, [transactions])
   const statementRows = useMemo(
     () => buildCustomerLedgerStatementRows(sales, transactions, (cid) => customerNameOf(data.customers, cid)),
     [sales, transactions, data.customers],
@@ -146,7 +150,7 @@ export default function CustomerDetailPage() {
       </Link>
 
       <StatGrid columns={3} className="mb-4">
-        <StatCard label="Total sales" icon={Receipt} accent="primary" value={<Money value={totals.totalSales} size="2xl" weight="bold" />} footer={<span className="text-2xs text-muted-foreground">{sales.length} invoices</span>} />
+        <StatCard label="Total sales" icon={Receipt} accent="primary" value={<Money value={totals.totalSales} size="2xl" weight="bold" />} footer={<span className="text-2xs text-muted-foreground">{sales.length} invoices{transportCharges > 0.004 ? ` · + ${formatCurrency(transportCharges)} transport charges` : ''}</span>} />
         <StatCard label="Total paid" icon={Wallet} accent="success" value={<Money value={totals.totalPaid} size="2xl" weight="bold" tone="positive" />} />
         <StatCard label="Total due" icon={Wallet} accent={totals.totalDue > 0 ? 'primary' : 'success'} value={<Money value={totals.totalDue} size="2xl" weight="bold" tone={totals.totalDue > 0 ? 'negative' : 'positive'} />} />
         <StatCard label="Advance" icon={Wallet} accent="brass" value={<Money value={totals.availableAdvance} size="2xl" weight="bold" tone={totals.availableAdvance > 0 ? 'positive' : 'neutral'} />} footer={<span className="text-2xs text-muted-foreground">Shown when the balance runs ahead</span>} />

@@ -206,6 +206,196 @@ class TradersMoneyReceiptTest extends TestCase
         $this->receipt(['customer_id' => $industryCustomer->id])->assertStatus(422);
     }
 
+    // ------------------------------------------------------------ transport cost
+
+    /** Live (not voided) ledger rows of the test customer, by type. */
+    private function rows(string $type): \Illuminate\Support\Collection
+    {
+        return $this->traders(fn () => CustomerTransaction::where('customer_id', $this->customer->id)->where('type', $type)->get());
+    }
+
+    private function openingDue(float $due): void
+    {
+        $this->traders(fn () => CustomerTransaction::create([
+            'customer_id' => $this->customer->id, 'date' => '2026-12-01', 'type' => 'opening_balance',
+            'reference' => 'OPN-001', 'debit' => $due, 'credit' => 0,
+        ]));
+    }
+
+    public function test_receipt_with_transport_charges_it_and_credits_the_grand_total(): void
+    {
+        $this->openingDue(80000);
+        $r = $this->receipt(['amount' => 50000, 'transport_cost' => 2000])->assertCreated()
+            ->assertJsonPath('transport_cost', 2000)->json();
+
+        // One transport debit and one payment credit, both linked to the receipt.
+        $charge = $this->rows('other')->sole();
+        $payment = $this->rows('payment')->sole();
+        $this->assertSame(2000.0, $charge->debit);
+        $this->assertSame(0.0, $charge->credit);
+        $this->assertSame(52000.0, $payment->credit);
+        $this->assertSame($charge->id, $r['transport_charge_transaction_id']);
+        $this->assertSame($payment->id, $r['customer_transaction_id']);
+        $this->assertStringContainsString($r['receipt_no'], $charge->description);
+
+        // Due drops by the receipt amount only: 80,000 − 50,000.
+        $this->assertSame(30000.0, $this->balance($this->customer->id));
+        // Pending: nothing in Cash & Bank.
+        $this->assertSame(0, $this->cashCount());
+
+        // The ledger API shows both rows and the same balance.
+        $ledger = $this->getJson("/api/traders/customers/{$this->customer->id}/ledger")->assertOk()->json();
+        $this->assertSame(30000.0, (float) $ledger['totals']['balance']);
+        $this->assertCount(3, $ledger['rows']);
+    }
+
+    public function test_transport_cost_is_optional_accepts_decimals_and_zero_means_none(): void
+    {
+        // Left out, blank, null or zero: no charge row, transport stored as null.
+        foreach ([[], ['transport_cost' => ''], ['transport_cost' => null], ['transport_cost' => 0]] as $over) {
+            $this->receipt($over)->assertCreated()->assertJsonPath('transport_cost', null)->assertJsonPath('transport_charge_transaction_id', null);
+        }
+        $this->assertCount(0, $this->rows('other'));
+        $this->assertSame(-20000.0, $this->balance($this->customer->id));   // 4 × 5,000 advance
+
+        $r = $this->receipt(['amount' => 1000.25, 'transport_cost' => 250.5])->assertCreated()->json();
+        $this->assertSame(250.5, (float) $r['transport_cost']);
+        $this->assertSame(250.5, $this->rows('other')->sole()->debit);
+        $this->assertSame(1250.75, $this->traders(fn () => CustomerTransaction::findOrFail($r['customer_transaction_id'])->credit));
+        $this->assertEqualsWithDelta(-21000.25, $this->balance($this->customer->id), 0.001);
+
+        $this->receipt(['transport_cost' => -1])->assertStatus(422)->assertJsonValidationErrors('transport_cost');
+        $this->receipt(['transport_cost' => 'abc'])->assertStatus(422)->assertJsonValidationErrors('transport_cost');
+    }
+
+    public function test_posting_deposits_the_grand_total_in_exactly_one_cash_in(): void
+    {
+        $id = $this->receipt(['amount' => 50000, 'transport_cost' => 2000])->json('id');
+        $paymentId = $this->rows('payment')->sole()->id;
+
+        $this->postJson("/api/traders/money-receipts/{$id}/post", ['account_id' => $this->cash->id, 'date' => '2026-12-09'])->assertOk()->assertJsonPath('status', 'posted');
+        $this->postJson("/api/traders/money-receipts/{$id}/post", ['account_id' => $this->cash->id, 'date' => '2026-12-09'])->assertStatus(422);
+
+        $cash = $this->traders(fn () => Transaction::sole());
+        $this->assertSame(52000.0, (float) $cash->amount);
+        $this->assertSame('in', $cash->direction);
+        $this->assertSame($id, $cash->trader_money_receipt_id);
+        $this->assertSame($paymentId, $cash->customer_transaction_id);
+        // Posting changes nothing on the customer's side.
+        $this->assertSame(-50000.0, $this->balance($this->customer->id));
+        $this->assertCount(1, $this->rows('payment'));
+        $this->assertCount(1, $this->rows('other'));
+    }
+
+    public function test_editing_adds_changes_and_clears_the_transport_charge_without_duplicates(): void
+    {
+        $id = $this->receipt(['amount' => 50000])->json('id');
+        $edit = ['date' => '2026-12-08', 'amount' => 50000, 'method' => 'cash'];
+        $this->assertCount(0, $this->rows('other'));
+
+        // Zero → a value: the charge is written.
+        $this->putJson("/api/traders/money-receipts/{$id}", $edit + ['transport_cost' => 2000])->assertOk()->assertJsonPath('transport_cost', 2000);
+        $chargeId = $this->rows('other')->sole()->id;
+        $this->assertSame(52000.0, $this->rows('payment')->sole()->credit);
+        $this->assertSame(-50000.0, $this->balance($this->customer->id));
+
+        // Changed, repeatedly: the same rows are updated in place.
+        $this->putJson("/api/traders/money-receipts/{$id}", $edit + ['transport_cost' => 3500.5])->assertOk();
+        $this->putJson("/api/traders/money-receipts/{$id}", array_merge($edit, ['amount' => 40000, 'transport_cost' => 1500]))->assertOk();
+        $charge = $this->rows('other')->sole();
+        $this->assertSame($chargeId, $charge->id);
+        $this->assertSame(1500.0, $charge->debit);
+        $this->assertSame('2026-12-08', $charge->date->toDateString());
+        $this->assertSame(41500.0, $this->rows('payment')->sole()->credit);
+        $this->assertSame(-40000.0, $this->balance($this->customer->id));
+
+        // Left out of the edit: kept.
+        $this->putJson("/api/traders/money-receipts/{$id}", array_merge($edit, ['amount' => 40000]))->assertOk()->assertJsonPath('transport_cost', 1500);
+        $this->assertCount(1, $this->rows('other'));
+
+        // A value → blank: the charge is voided, the payment back to the amount.
+        $this->putJson("/api/traders/money-receipts/{$id}", array_merge($edit, ['amount' => 40000, 'transport_cost' => null]))->assertOk()
+            ->assertJsonPath('transport_cost', null)->assertJsonPath('transport_charge_transaction_id', null);
+        $this->assertCount(0, $this->rows('other'));
+        $voided = $this->traders(fn () => CustomerTransaction::withTrashed()->findOrFail($chargeId));
+        $this->assertTrue($voided->trashed());
+        $this->assertStringContainsString('Transport cost removed', $voided->void_reason);
+        $this->assertSame(40000.0, $this->rows('payment')->sole()->credit);
+        $this->assertSame(-40000.0, $this->balance($this->customer->id));
+
+        // Added again later: one fresh live charge, never two.
+        $this->putJson("/api/traders/money-receipts/{$id}", array_merge($edit, ['amount' => 40000, 'transport_cost' => 800]))->assertOk();
+        $this->assertCount(1, $this->rows('other'));
+        $this->assertSame(-40000.0, $this->balance($this->customer->id));
+        $this->assertSame(0, $this->cashCount());
+
+        // The edits are in the receipt's audit history.
+        $audit = $this->traders(fn () => \App\Models\AuditLog::where('entity_id', $id)->where('action', 'UPDATE')->latest('id')->firstOrFail());
+        $this->assertStringContainsString('transport_cost', json_encode($audit->toArray()));
+    }
+
+    public function test_cancelling_a_pending_receipt_voids_the_payment_and_the_charge(): void
+    {
+        $this->openingDue(80000);
+        $id = $this->receipt(['amount' => 50000, 'transport_cost' => 2000])->json('id');
+
+        $this->postJson("/api/traders/money-receipts/{$id}/cancel", ['reason' => 'Entered twice'])->assertOk()->assertJsonPath('status', 'cancelled');
+        $this->assertCount(0, $this->rows('payment'));
+        $this->assertCount(0, $this->rows('other'));
+        $this->assertSame(80000.0, $this->balance($this->customer->id));
+        $this->assertSame(0, $this->cashCount());
+
+        // Cancelling again does nothing more.
+        $this->postJson("/api/traders/money-receipts/{$id}/cancel")->assertStatus(422);
+        $this->assertSame(80000.0, $this->balance($this->customer->id));
+    }
+
+    public function test_bouncing_a_posted_cheque_reverses_payment_charge_and_cash_in(): void
+    {
+        $this->openingDue(80000);
+        $id = $this->receipt([
+            'amount' => 50000, 'transport_cost' => 2000, 'method' => 'cheque', 'bank_name' => 'Eastern Bank', 'cheque_no' => 'CHQ-9', 'cheque_date' => '2026-12-07',
+        ])->json('id');
+        $this->postJson("/api/traders/money-receipts/{$id}/post", ['account_id' => $this->bank->id, 'date' => '2026-12-09'])->assertOk();
+        $this->assertSame(1, $this->cashCount());
+
+        $this->postJson("/api/traders/money-receipts/{$id}/bounce", ['reason' => 'Insufficient funds'])->assertOk()->assertJsonPath('status', 'bounced');
+        $this->assertCount(0, $this->rows('payment'));
+        $this->assertCount(0, $this->rows('other'));
+        $this->assertSame(0, $this->cashCount());
+        $this->assertSame(80000.0, $this->balance($this->customer->id));
+        $this->assertStringContainsString('Cheque bounced', $this->traders(fn () => CustomerTransaction::onlyTrashed()->where('type', 'other')->sole()->void_reason));
+    }
+
+    public function test_receipt_rows_cannot_be_changed_from_the_customer_ledger(): void
+    {
+        $r = $this->receipt(['amount' => 50000, 'transport_cost' => 2000])->json();
+        $base = "/api/traders/customers/{$this->customer->id}/payments";
+
+        $this->putJson("{$base}/{$r['customer_transaction_id']}", ['date' => '2026-12-07', 'amount' => 1])->assertStatus(422);
+        $this->deleteJson("{$base}/{$r['customer_transaction_id']}")->assertStatus(422);
+        // The charge is not a payment, so the payment endpoints don't touch it.
+        $this->deleteJson("{$base}/{$r['transport_charge_transaction_id']}")->assertNotFound();
+        $this->assertSame(-50000.0, $this->balance($this->customer->id));
+    }
+
+    public function test_receipts_saved_before_transport_cost_keep_their_figures(): void
+    {
+        // A receipt saved before this feature: no transport columns set.
+        $id = $this->receipt(['amount' => 7000])->json('id');
+        $this->traders(fn () => TraderMoneyReceipt::whereKey($id)->update(['transport_cost' => null, 'transport_charge_transaction_id' => null]));
+
+        $row = collect($this->getJson('/api/traders/bootstrap')->assertOk()->json('moneyReceipts'))->firstWhere('id', $id);
+        $this->assertNull($row['transport_cost']);
+
+        // Edited without the field (an older screen): still no charge, same credit.
+        $this->putJson("/api/traders/money-receipts/{$id}", ['date' => '2026-12-07', 'amount' => 7000, 'method' => 'cash'])->assertOk()->assertJsonPath('transport_cost', null);
+        $this->assertCount(0, $this->rows('other'));
+        $this->postJson("/api/traders/money-receipts/{$id}/post", ['account_id' => $this->cash->id, 'date' => '2026-12-09'])->assertOk();
+        $this->assertSame(7000.0, (float) $this->traders(fn () => Transaction::sole()->amount));
+        $this->assertSame(-7000.0, $this->balance($this->customer->id));
+    }
+
     public function test_new_imports_get_a_reference_number(): void
     {
         $product = $this->traders(fn () => \App\Models\Product::firstOrFail());

@@ -42,6 +42,12 @@ export interface CustomerTransaction {
   debit: number
   credit: number
   referenceSaleId?: ID
+  /**
+   * A Money Receipt's payment names its own transport charge here, so the
+   * allocation settles that charge first and only the receipt amount is
+   * applied to invoices. Absent on every other row.
+   */
+  chargeTransactionId?: ID
   /** Bhuiyan Traders: set when this payment was collected with an export invoice. */
   traderExportId?: ID
   linkedAccountId?: ID

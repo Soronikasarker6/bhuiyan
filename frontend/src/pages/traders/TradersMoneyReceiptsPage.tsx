@@ -12,5 +12,5 @@ export default function TradersMoneyReceiptsPage() {
     edit: usePermission(PERMISSIONS.TRADERS_RECEIPTS_EDIT),
     reverse: usePermission(PERMISSIONS.TRADERS_RECEIPTS_DELETE),
   }
-  return <MoneyReceiptsView source={{ loading, data, save, api: tradersService, perms, filePrefix: 'bhuiyan-traders', blankTemplate: true }} />
+  return <MoneyReceiptsView source={{ loading, data, save, api: tradersService, perms, filePrefix: 'bhuiyan-traders', blankTemplate: true, transportCost: true }} />
 }

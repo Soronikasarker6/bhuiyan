@@ -12,6 +12,8 @@ const TYPE_LABEL: Record<string, string> = {
   sale: 'Invoice',
   sale_reversal: 'Invoice cancelled',
   payment: 'Payment',
+  // A Money Receipt's transport cost, charged to the customer.
+  other: 'Charge',
 }
 
 /**

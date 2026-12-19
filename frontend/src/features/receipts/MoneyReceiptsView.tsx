@@ -19,11 +19,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { usePrint, printPayloadToCsv, type PrintPayload } from '@/features/reports/PrintSheet'
 import { usePageHeader } from '@/hooks/usePageHeader'
+import { useCompanyProfile } from '@/hooks/useCompanyProfile'
+import companySeal from '@/assets/company-seal.webp'
 import type { MoneyReceiptInput } from '@/services/api/tradersService'
 import type { Account, Customer, ID, MoneyReceiptMethod, MoneyReceiptStatus, TraderMoneyReceipt } from '@/types'
 import { amountToWords } from '@/utils/amountInWords'
 import { downloadTextFile } from '@/utils/download'
-import { formatCurrency, formatDate, todayISO } from '@/utils/format'
+import { formatCurrency, formatDate, formatTransportCost, todayISO } from '@/utils/format'
+import { parseTransportInput, receiptGrandTotal, receiptTransport } from '@/features/receipts/receiptTotals'
 import { inRange } from '@/utils/tradersReports'
 import { cn } from '@/utils/cn'
 import styles from '@/features/traders/traders.module.css'
@@ -42,13 +45,15 @@ interface FormState {
   customerId: string
   description: string
   amount: string
+  /** Bhuiyan Traders only; blank = none. */
+  transportCost: string
   method: MoneyReceiptMethod
   bankName: string
   chequeNo: string
   chequeDate: string
 }
 
-const blank = (): FormState => ({ date: todayISO(), customerId: '', description: '', amount: '', method: 'cash', bankName: '', chequeNo: '', chequeDate: todayISO() })
+const blank = (): FormState => ({ date: todayISO(), customerId: '', description: '', amount: '', transportCost: '', method: 'cash', bankName: '', chequeNo: '', chequeDate: todayISO() })
 
 /** What a company's Money Receipts screen needs — Traders and Industry each supply their own. */
 export interface MoneyReceiptsSource {
@@ -74,8 +79,17 @@ export interface MoneyReceiptsSource {
   perms: { create: boolean; edit: boolean; reverse: boolean }
   /** File-name prefix for the CSV export, e.g. bhuiyan-traders. */
   filePrefix: string
-  /** Offer the blank, hand-filled receipt pad (Bhuiyan Traders). */
+  /**
+   * Offer the blank, hand-filled receipt pad. Printed under `data.profile`
+   * (Bhuiyan Traders) or, when that is omitted, Bhuiyan Industry's own
+   * letterhead and seal.
+   */
   blankTemplate?: boolean
+  /**
+   * Offer the optional Transport Cost (both businesses turn it on). The
+   * customer pays amount + transport = Grand Total.
+   */
+  transportCost?: boolean
 }
 
 /**
@@ -91,7 +105,14 @@ export function MoneyReceiptsView({ source }: { source: MoneyReceiptsSource }) {
   const { data, loading, save } = source
   const tradersService = source.api
   const { print } = usePrint()
+  // Bhuiyan Industry's own letterhead, for the Word template when the screen
+  // has no brand of its own (the printed one falls back to it by itself).
+  const { profile: ownProfile } = useCompanyProfile()
   const { create: canCreate, edit: canEdit, reverse: canReverse } = source.perms
+  const withTransport = Boolean(source.transportCost)
+  // With transport, figures keep their paisa (a typed ৳250.50 is never shown
+  // as ৳251), so Amount + Transport always visibly adds up to the Grand Total.
+  const money = (n: number) => (withTransport ? formatTransportCost(n) : formatCurrency(n))
 
   const [form, setForm] = useState<FormState>(blank)
   const [editing, setEditing] = useState<TraderMoneyReceipt | null>(null)
@@ -134,9 +155,14 @@ export function MoneyReceiptsView({ source }: { source: MoneyReceiptsSource }) {
 
   const live = (r: TraderMoneyReceipt) => r.status === 'pending' || r.status === 'posted'
   const totals = useMemo(() => {
-    const sum = (rows: TraderMoneyReceipt[]) => rows.reduce((s, r) => s + r.amount, 0)
+    // Grand Totals — what was handed over and what posting deposits. Industry
+    // receipts have no transport, so for them this is the amount as before.
+    const sum = (rows: TraderMoneyReceipt[]) => rows.reduce((s, r) => s + receiptGrandTotal(r), 0)
+    const liveRows = filtered.filter(live)
     return {
-      received: sum(filtered.filter(live)),
+      received: sum(liveRows),
+      receivedAmount: liveRows.reduce((s, r) => s + r.amount, 0),
+      receivedTransport: liveRows.reduce((s, r) => s + receiptTransport(r), 0),
       pending: sum(filtered.filter((r) => r.status === 'pending')),
       posted: sum(filtered.filter((r) => r.status === 'posted')),
       pendingCount: filtered.filter((r) => r.status === 'pending').length,
@@ -157,7 +183,8 @@ export function MoneyReceiptsView({ source }: { source: MoneyReceiptsSource }) {
     setEditing(r)
     setErrors({})
     setForm({
-      date: r.date, customerId: r.customerId, description: r.description ?? '', amount: String(r.amount), method: r.method,
+      date: r.date, customerId: r.customerId, description: r.description ?? '', amount: String(r.amount),
+      transportCost: receiptTransport(r) ? String(r.transportCost) : '', method: r.method,
       bankName: r.bankName ?? '', chequeNo: r.chequeNo ?? '', chequeDate: r.chequeDate ?? todayISO(),
     })
   }
@@ -167,7 +194,7 @@ export function MoneyReceiptsView({ source }: { source: MoneyReceiptsSource }) {
   // Anything typed into a new receipt, or any change to one being edited, is worth a prompt before it is thrown away.
   const formDirty = (() => {
     const base: FormState = editing
-      ? { date: editing.date, customerId: editing.customerId, description: editing.description ?? '', amount: String(editing.amount), method: editing.method, bankName: editing.bankName ?? '', chequeNo: editing.chequeNo ?? '', chequeDate: editing.chequeDate ?? form.chequeDate }
+      ? { date: editing.date, customerId: editing.customerId, description: editing.description ?? '', amount: String(editing.amount), transportCost: receiptTransport(editing) ? String(editing.transportCost) : '', method: editing.method, bankName: editing.bankName ?? '', chequeNo: editing.chequeNo ?? '', chequeDate: editing.chequeDate ?? form.chequeDate }
       : { ...blank(), date: form.date, chequeDate: form.chequeDate }
     return (Object.keys(base) as (keyof FormState)[]).some((k) => base[k] !== form[k])
   })()
@@ -183,6 +210,8 @@ export function MoneyReceiptsView({ source }: { source: MoneyReceiptsSource }) {
     if (!form.customerId) next.customerId = 'Choose the customer'
     if (!(Number(form.amount) > 0)) next.amount = 'Enter the amount received'
     if (!form.date) next.date = 'Choose the date'
+    const transport = withTransport ? parseTransportInput(form.transportCost) : null
+    if (transport !== null && Number.isNaN(transport)) next.transportCost = 'Enter a transport cost of 0 or more'
     if (form.method === 'cheque') {
       if (!form.bankName.trim()) next.bankName = 'Enter the bank name'
       if (!form.chequeNo.trim()) next.chequeNo = 'Enter the cheque number'
@@ -195,6 +224,8 @@ export function MoneyReceiptsView({ source }: { source: MoneyReceiptsSource }) {
       date: form.date,
       description: form.description.trim() || undefined,
       amount: Number(form.amount),
+      // Sent only when the screen offers it; null clears it.
+      ...(withTransport ? { transport_cost: transport } : {}),
       method: form.method,
       ...(form.method === 'cheque' ? { bank_name: form.bankName.trim(), cheque_no: form.chequeNo.trim(), cheque_date: form.chequeDate } : {}),
     }
@@ -208,6 +239,8 @@ export function MoneyReceiptsView({ source }: { source: MoneyReceiptsSource }) {
 
   const receiptPdf = (r: TraderMoneyReceipt): PrintPayload => {
     const customer = data.customers.find((c) => c.id === r.customerId)
+    const transport = receiptTransport(r)
+    const grand = receiptGrandTotal(r)
     const meta = [
       { label: 'Receipt no.', value: r.receiptNo },
       { label: 'Date', value: formatDate(r.date) },
@@ -228,11 +261,16 @@ export function MoneyReceiptsView({ source }: { source: MoneyReceiptsSource }) {
         { key: 'details', label: 'Received for' },
         { key: 'amount', label: 'Amount', align: 'right' },
       ],
-      rows: [{ details: r.description || 'Payment received', amount: formatCurrency(r.amount) }],
-      totals: { details: 'Total received', amount: formatCurrency(r.amount) },
-      balance: { label: 'Amount received', amount: formatCurrency(r.amount), words: amountToWords(r.amount) },
+      rows: [
+        { details: r.description || (transport ? 'Receipt amount' : 'Payment received'), amount: money(r.amount) },
+        ...(transport ? [{ details: 'Transport cost', amount: money(transport) }] : []),
+      ],
+      totals: { details: transport ? 'Grand total' : 'Total received', amount: money(grand) },
+      // In words: the Grand Total — everything the customer handed over.
+      balance: { label: transport ? 'Grand total received' : 'Amount received', amount: money(grand), words: amountToWords(grand, { paisa: withTransport }) },
       footnote: [
         r.method === 'cheque' ? 'Received by cheque — subject to clearance.' : null,
+        transport ? `Grand total = receipt amount ${money(r.amount)} + transport cost ${money(transport)}.` : null,
         r.status === 'cancelled' || r.status === 'bounced' ? `This receipt is ${STATUS[r.status].label.toLowerCase()}${r.statusReason ? `: ${r.statusReason}` : ''}.` : null,
         data.settings.pdfFooterNote || null,
       ].filter(Boolean).join(' '),
@@ -251,6 +289,9 @@ export function MoneyReceiptsView({ source }: { source: MoneyReceiptsSource }) {
       { key: 'cheque', label: 'Cheque / bank' },
       { key: 'status', label: 'Status' },
       { key: 'amount', label: 'Amount', align: 'right' },
+      ...(withTransport
+        ? [{ key: 'transport', label: 'Transport', align: 'right' as const }, { key: 'grand', label: 'Grand total', align: 'right' as const }]
+        : []),
     ],
     rows: filtered.map((r) => ({
       no: r.receiptNo,
@@ -259,11 +300,20 @@ export function MoneyReceiptsView({ source }: { source: MoneyReceiptsSource }) {
       method: r.method === 'cheque' ? 'Cheque' : 'Cash',
       cheque: r.method === 'cheque' ? `${r.chequeNo ?? ''} · ${r.bankName ?? ''}` : '',
       status: STATUS[r.status].label,
-      amount: formatCurrency(r.amount),
+      amount: money(r.amount),
+      ...(withTransport ? { transport: receiptTransport(r) ? money(receiptTransport(r)) : '—', grand: money(receiptGrandTotal(r)) } : {}),
     })),
-    totals: { no: 'Received (excl. cancelled/bounced)', amount: formatCurrency(totals.received) },
+    totals: withTransport
+      ? { no: 'Received (excl. cancelled/bounced)', amount: money(totals.receivedAmount), transport: money(totals.receivedTransport), grand: money(totals.received) }
+      : { no: 'Received (excl. cancelled/bounced)', amount: formatCurrency(totals.received) },
     footnote: data.settings.pdfFooterNote || undefined,
   })
+
+  // The form's live figures. An invalid transport entry counts as none here;
+  // submitting shows the error instead.
+  const formAmount = Number(form.amount) || 0
+  const formTransport = withTransport ? receiptTransport({ transportCost: parseTransportInput(form.transportCost) }) : 0
+  const formGrand = receiptGrandTotal({ amount: formAmount, transportCost: formTransport })
 
   const filtersActive = Boolean(search || from || to || customerFilter !== ALL || methodFilter !== ALL || statusFilter !== ALL)
   const showForm = canCreate || (editing && canEdit)
@@ -272,9 +322,9 @@ export function MoneyReceiptsView({ source }: { source: MoneyReceiptsSource }) {
     <div className="space-y-4">
       <StatGrid columns={4}>
         <StatCard label="Receipts" icon={ReceiptText} accent="primary" value={<span className="text-2xl font-bold">{filtered.length}</span>} footer={<span className="text-2xs text-muted-foreground">{filtersActive ? 'Matching the filters' : 'All receipts'}</span>} />
-        <StatCard label="Received" icon={Coins} accent="brass" value={<span className="font-mono text-2xl font-bold">{formatCurrency(totals.received)}</span>} footer={<span className="text-2xs text-muted-foreground">Excludes cancelled / bounced</span>} />
-        <StatCard label="Pending deposit" icon={FileText} value={<span className="font-mono text-2xl font-bold">{formatCurrency(totals.pending)}</span>} footer={<span className="text-2xs text-muted-foreground">{totals.pendingCount} not yet in Cash/Bank</span>} />
-        <StatCard label="Posted to Cash/Bank" icon={Landmark} accent="success" value={<span className="font-mono text-2xl font-bold">{formatCurrency(totals.posted)}</span>} />
+        <StatCard label="Received" icon={Coins} accent="brass" value={<span className="font-mono text-2xl font-bold">{money(totals.received)}</span>} footer={<span className="text-2xs text-muted-foreground">{withTransport && totals.receivedTransport > 0 ? `Grand total · incl. ${money(totals.receivedTransport)} transport` : 'Excludes cancelled / bounced'}</span>} />
+        <StatCard label="Pending deposit" icon={FileText} value={<span className="font-mono text-2xl font-bold">{money(totals.pending)}</span>} footer={<span className="text-2xs text-muted-foreground">{totals.pendingCount} not yet in Cash/Bank</span>} />
+        <StatCard label="Posted to Cash/Bank" icon={Landmark} accent="success" value={<span className="font-mono text-2xl font-bold">{money(totals.posted)}</span>} />
       </StatGrid>
 
       {showForm && (
@@ -283,7 +333,10 @@ export function MoneyReceiptsView({ source }: { source: MoneyReceiptsSource }) {
             <h2 className="text-[0.9375rem] font-semibold leading-tight tracking-tight">{editing ? `Edit receipt — ${editing.receiptNo}` : `New money receipt${nextNo ? ` — ${nextNo}` : ''}`}</h2>
           </header>
           <div className="p-3 sm:p-4">
-          <p className="mb-5 px-1 text-sm text-muted-foreground">Credits the customer now. The amount is added to the Cash &amp; Bank Ledger only when you post it.</p>
+          <p className="mb-5 px-1 text-sm text-muted-foreground">
+            Credits the customer now. The amount is added to the Cash &amp; Bank Ledger only when you post it.
+            {withTransport && ' A transport cost is charged to the customer and paid with this receipt, so their due drops by the receipt amount only.'}
+          </p>
           <form onSubmit={submit} noValidate className="space-y-5 p-1">
             <section className={styles.formSection} aria-labelledby="mr-sec-info">
               <h3 id="mr-sec-info" className={styles.formSectionTitle}>Receipt information</h3>
@@ -306,10 +359,15 @@ export function MoneyReceiptsView({ source }: { source: MoneyReceiptsSource }) {
             <section className={cn(styles.formSection, 'space-y-3')} aria-labelledby="mr-sec-pay">
               <h3 id="mr-sec-pay" className={cn(styles.formSectionTitle, 'mb-0')}>Amount &amp; payment method</h3>
               <div className={cn(styles.lineCard, 'space-y-4')}>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Field required label="Amount (৳)" htmlFor="mr-amount" error={errors.amount}>
+                <div className={cn('grid gap-4 sm:grid-cols-2', withTransport && 'lg:grid-cols-3')}>
+                  <Field required label={withTransport ? 'Receipt amount (৳)' : 'Amount (৳)'} htmlFor="mr-amount" error={errors.amount}>
                     <Input id="mr-amount" type="number" inputMode="decimal" min={0} step="any" placeholder="0" className="h-10 text-base font-mono" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
                   </Field>
+                  {withTransport && (
+                    <Field label="Transport Cost (৳)" htmlFor="mr-transport" error={errors.transportCost} hint="Optional — charged to the customer and paid with this receipt">
+                      <Input id="mr-transport" type="number" inputMode="decimal" min={0} step="any" placeholder="0" className="h-10 text-base font-mono" value={form.transportCost} onChange={(e) => setForm({ ...form, transportCost: e.target.value })} />
+                    </Field>
+                  )}
                   <Field required label="Payment method" htmlFor="mr-method">
                     <Select value={form.method} onValueChange={(method) => setForm({ ...form, method: method as MoneyReceiptMethod })}>
                       <SelectTrigger id="mr-method" className="h-10 text-base"><SelectValue /></SelectTrigger>
@@ -338,12 +396,24 @@ export function MoneyReceiptsView({ source }: { source: MoneyReceiptsSource }) {
 
             <section className={cn(styles.formSection, 'space-y-4')} aria-labelledby="mr-sec-total">
               <h3 id="mr-sec-total" className={cn(styles.formSectionTitle, 'mb-0')}>Total &amp; details</h3>
+              {withTransport && (
+                <dl className="space-y-1.5 rounded-lg border border-border px-4 py-3 text-sm">
+                  <div className="flex items-center justify-between">
+                    <dt className="text-muted-foreground">Receipt amount</dt>
+                    <dd className="font-mono">{money(formAmount)}</dd>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <dt className="text-muted-foreground">Transport cost</dt>
+                    <dd className="font-mono">{formTransport ? money(formTransport) : '—'}</dd>
+                  </div>
+                </dl>
+              )}
               <div className="flex items-center justify-between rounded-lg border border-primary-700/40 bg-primary-700/5 px-4 py-3">
                 <span>
-                  <span className="block text-sm font-medium">Amount received</span>
+                  <span className="block text-sm font-medium">{withTransport ? 'Grand total' : 'Amount received'}</span>
                   <span className="block text-2xs text-muted-foreground">{form.method === 'cheque' ? 'By cheque — subject to clearance' : 'In cash'}</span>
                 </span>
-                <span className="font-mono text-2xl font-bold text-primary-700">{formatCurrency(Number(form.amount) || 0)}</span>
+                <span className="font-mono text-2xl font-bold text-primary-700">{money(formGrand)}</span>
               </div>
               <Field label="Details (optional)" htmlFor="mr-details">
                 <Input id="mr-details" className="h-10 text-base" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Advance for next load" />
@@ -362,7 +432,7 @@ export function MoneyReceiptsView({ source }: { source: MoneyReceiptsSource }) {
 )}
                   <Button loading={busy} onClick={submit}>
                     <Save />
-                    {editing ? 'Save receipt' : `Record receipt${Number(form.amount) > 0 ? ` — ${formatCurrency(Number(form.amount))}` : ''}`}
+                    {editing ? 'Save receipt' : `Record receipt${formGrand > 0 ? ` — ${money(formGrand)}` : ''}`}
                   </Button>
           </footer>
         </section>
@@ -388,7 +458,12 @@ export function MoneyReceiptsView({ source }: { source: MoneyReceiptsSource }) {
               // A recorded receipt prints from its own row (Receipt PDF).
               <BlankTemplateMenu
                 onPrint={() => print({ template: 'blank-money-receipt', brand: data.profile, footnote: data.settings.pdfFooterNote || undefined })}
-                onWord={() => downloadWord(data.profile, data.settings.pdfFooterNote || undefined)}
+                onWord={() =>
+                  data.profile
+                    ? downloadWord(data.profile, data.settings.pdfFooterNote || undefined)
+                    // Industry: its profile under its seal, as its printed letterhead shows it.
+                    : downloadWord({ ...ownProfile, logoUrl: null }, data.settings.pdfFooterNote || undefined, companySeal)
+                }
               />
             )}
             <ExportMenu variant="default" disabled={filtered.length === 0} onPdf={() => print(registerPdf())} onCsv={() => downloadTextFile(`${source.filePrefix}-money-receipts-${todayISO()}.csv`, printPayloadToCsv(registerPdf()), 'text/csv;charset=utf-8;')} />
@@ -440,6 +515,8 @@ export function MoneyReceiptsView({ source }: { source: MoneyReceiptsSource }) {
                 <TableHead>Method</TableHead>
                 <TableHead>Cheque / bank</TableHead>
                 <TableHead numeric>Amount</TableHead>
+                {withTransport && <TableHead numeric>Transport</TableHead>}
+                {withTransport && <TableHead numeric>Grand total</TableHead>}
                 <TableHead>Status</TableHead>
                 <TableHead />
               </TableRow>
@@ -459,7 +536,13 @@ export function MoneyReceiptsView({ source }: { source: MoneyReceiptsSource }) {
                       </>
                     ) : '—'}
                   </TableCell>
-                  <TableCell numeric className={live(r) ? 'font-semibold' : 'text-muted-foreground line-through'}>{formatCurrency(r.amount)}</TableCell>
+                  <TableCell numeric className={live(r) ? (withTransport ? undefined : 'font-semibold') : 'text-muted-foreground line-through'}>{money(r.amount)}</TableCell>
+                  {withTransport && (
+                    <TableCell numeric className={live(r) ? undefined : 'text-muted-foreground line-through'}>{receiptTransport(r) ? money(receiptTransport(r)) : '—'}</TableCell>
+                  )}
+                  {withTransport && (
+                    <TableCell numeric className={live(r) ? 'font-semibold' : 'text-muted-foreground line-through'}>{money(receiptGrandTotal(r))}</TableCell>
+                  )}
                   <TableCell>
                     <Badge variant={STATUS[r.status].variant}>{STATUS[r.status].label}</Badge>
                     {r.status === 'posted' && <span className="block text-2xs text-muted-foreground">{accountName(r.postedAccountId)}</span>}
@@ -505,7 +588,7 @@ export function MoneyReceiptsView({ source }: { source: MoneyReceiptsSource }) {
         onOpenChange={(open) => !open && setPosting(null)}
         variant="success"
         title={posting ? `Post ${posting.receipt.receiptNo} to Cash/Bank` : ''}
-        description="Adds a Cash In to the chosen account for this receipt. The customer's balance does not change again — it was already credited when the receipt was recorded."
+        description={`Adds one Cash In to the chosen account for this receipt${posting && receiptTransport(posting.receipt) ? ' — the Grand Total, receipt amount plus transport cost' : ''}. The customer's balance does not change again — it was already credited when the receipt was recorded.`}
         confirmLabel="Post to Cash/Bank"
         confirmDisabled={!posting?.accountId || !posting?.date}
         onConfirm={async () => {
@@ -515,8 +598,12 @@ export function MoneyReceiptsView({ source }: { source: MoneyReceiptsSource }) {
       >
         {posting && (
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
-            <Field label="Amount" htmlFor="mr-post-amount">
-              <Input id="mr-post-amount" value={formatCurrency(posting.receipt.amount)} disabled />
+            <Field
+              label={receiptTransport(posting.receipt) ? 'Grand total' : 'Amount'}
+              htmlFor="mr-post-amount"
+              hint={receiptTransport(posting.receipt) ? `${money(posting.receipt.amount)} + ${money(receiptTransport(posting.receipt))} transport` : undefined}
+            >
+              <Input id="mr-post-amount" value={money(receiptGrandTotal(posting.receipt))} disabled />
             </Field>
             <Field label="Into account" htmlFor="mr-post-account">
               <Select value={posting.accountId} onValueChange={(accountId) => setPosting({ ...posting, accountId })}>
@@ -594,9 +681,9 @@ function BlankTemplateMenu({ onPrint, onWord }: { onPrint: () => void; onWord: (
 }
 
 /** The Word template; its builder loads only when it is asked for. */
-function downloadWord(brand: PrintPayload['brand'], footnote?: string) {
+function downloadWord(brand: PrintPayload['brand'], footnote?: string, mark?: string) {
   if (!brand) return
   import('@/features/receipts/blankReceiptDocx')
-    .then(({ downloadBlankReceiptDocx }) => downloadBlankReceiptDocx(brand, footnote))
+    .then(({ downloadBlankReceiptDocx }) => downloadBlankReceiptDocx(brand, footnote, mark))
     .catch(() => toast.error('Could not create the Word file. Please try again.'))
 }

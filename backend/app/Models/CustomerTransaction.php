@@ -25,7 +25,7 @@ class CustomerTransaction extends Model
 
     protected $fillable = [
         'customer_id', 'date', 'type', 'reference', 'description',
-        'debit', 'credit', 'reference_sale_id', 'trader_export_id', 'linked_account_id', 'method',
+        'debit', 'credit', 'reference_sale_id', 'charge_transaction_id', 'trader_export_id', 'linked_account_id', 'method',
         'voided_by_user_id', 'void_reason',
     ];
 

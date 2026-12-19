@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildBlankReceiptDocx, zipStored } from '@/features/receipts/blankReceiptDocx'
+import { DEFAULT_COMPANY_PROFILE } from '@/hooks/useCompanyProfile'
 
 /**
  * The blank Money Receipt as a Word file. A .docx is a ZIP of XML parts, so
@@ -140,3 +141,21 @@ describe('Blank money receipt — Word file', () => {
     expect(zip.get('ü/b.bin')).toEqual(new Uint8Array([0, 255]))
   })
 })
+
+describe('Blank money receipt — Word file for Bhuiyan Industry', () => {
+  // The Industry screen passes its own company profile as the brand.
+  const files = unzip(buildBlankReceiptDocx({ brand: { ...DEFAULT_COMPANY_PROFILE, logoUrl: null }, logoPng: PNG, watermarkPng: PNG }))
+
+  it('carries the Industry letterhead, not Traders, with an empty body', () => {
+    const header = wordText(text(files, 'word/header1.xml'))
+    expect(header).toContain(DEFAULT_COMPANY_PROFILE.name)
+    expect(header).toContain('Money Receipt')
+    expect(header).not.toContain('BHUIYAN TRADERS')
+    expect(wordText(text(files, 'word/footer1.xml'))).toContain(DEFAULT_COMPANY_PROFILE.name)
+
+    const body = parse(text(files, 'word/document.xml')).getElementsByTagName('w:body')[0]
+    expect(body.getElementsByTagName('w:p')).toHaveLength(1)
+    expect(body.textContent).toBe('')
+  })
+})
+

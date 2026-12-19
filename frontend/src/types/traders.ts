@@ -93,13 +93,22 @@ export interface TraderMoneyReceipt {
   date: ISODate
   customerId: ID
   description?: string | null
+  /** The receipt amount — what reduces the customer's due. */
   amount: number
+  /**
+   * Optional (Traders and Industry): transport the customer pays on top of
+   * `amount`. Charged to the customer as its own debit; the payment and the
+   * posted Cash In carry the Grand Total (amount + transport). Null when none.
+   */
+  transportCost?: number | null
   method: MoneyReceiptMethod
   bankName?: string | null
   chequeNo?: string | null
   chequeDate?: ISODate | null
   status: MoneyReceiptStatus
   customerTransactionId?: ID | null
+  /** The transport charge's ledger row, while the receipt carries one. */
+  transportChargeTransactionId?: ID | null
   postedAccountId?: ID | null
   postedDate?: ISODate | null
   statusReason?: string | null

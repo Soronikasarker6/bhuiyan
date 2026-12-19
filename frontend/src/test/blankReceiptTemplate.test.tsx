@@ -84,4 +84,15 @@ describe('Blank money receipt template', () => {
 
     expect(text).toContain('Cheques subject to realisation.')
   })
+
+  it("prints under Bhuiyan Industry's own letterhead when no brand is given (Industry receipts)", () => {
+    const { sheet, text } = openTemplate({ template: 'blank-money-receipt' })
+
+    expect(text).toContain(DEFAULT_COMPANY_PROFILE.name)
+    expect(text).not.toContain('BHUIYAN TRADERS')
+    expect(sheet.querySelectorAll('.print-page')).toHaveLength(1)
+    expect(sheet.querySelector('.blank-receipt-title')?.textContent).toBe('Money Receipt')
+    expect(sheet.querySelector('.blank-receipt-body')?.textContent).toBe('')
+    expect(text).not.toMatch(/\d[\d,]*\.\d{2}/) // still blank — no figures
+  })
 })
