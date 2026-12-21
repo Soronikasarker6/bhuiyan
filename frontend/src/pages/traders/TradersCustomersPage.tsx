@@ -1,8 +1,10 @@
 import { useState } from 'react'
-import { BookOpen, Pencil, Plus, Save, Trash2, Users, X } from 'lucide-react'
+import { BookOpen, Pencil, Plus, Save, Trash2, Users, Wallet, X } from 'lucide-react'
 import { Field } from '@/components/Field'
 import { Section } from '@/components/PageHeader'
 import { PageSkeleton } from '@/components/PageSkeleton'
+import { StatCard, StatGrid } from '@/components/StatCard'
+import { Money, Num } from '@/components/Money'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -50,6 +52,13 @@ export default function TradersCustomersPage() {
 
   const dues = customerDues(data.customers, data.customerTransactions)
   const invoices = (id: string) => data.exports.filter((e) => e.customerId === id).length
+  // Same split as the table: positive balance = due, negative = advance.
+  let totalDue = 0
+  let totalAdvance = 0
+  for (const balance of dues.values()) {
+    if (balance > 0) totalDue += balance
+    else totalAdvance -= balance
+  }
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -76,6 +85,12 @@ export default function TradersCustomersPage() {
 
   return (
     <div className="space-y-4">
+      <StatGrid columns={3}>
+        <StatCard label="Customers" icon={Users} accent="primary" value={<Num value={data.customers.length} size="2xl" className="font-bold" />} />
+        <StatCard label="Total outstanding due" icon={Wallet} accent={totalDue > 0 ? 'primary' : 'success'} value={<Money value={totalDue} size="2xl" weight="bold" tone={totalDue > 0 ? 'negative' : 'positive'} />} />
+        <StatCard label="Total customer advance" icon={Wallet} accent="brass" value={<Money value={totalAdvance} size="2xl" weight="bold" tone="positive" />} />
+      </StatGrid>
+
       {form && (
         <Section title={editing ? 'Edit customer' : 'New customer'} icon={Users} actions={<Button variant="ghost" size="sm" onClick={close}><X />Close</Button>}>
           <form onSubmit={submit} noValidate className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
