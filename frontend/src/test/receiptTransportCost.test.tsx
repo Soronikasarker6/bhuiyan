@@ -205,3 +205,33 @@ describe('Money Receipts — blank receipt template', () => {
     expect(screen.queryByText('Blank receipt template')).toBeNull()
   })
 })
+
+describe('Money Receipts — cheque details are optional (Traders and Industry)', () => {
+  it('saves a cheque receipt with no bank, cheque number or cheque date', async () => {
+    const { api } = setup({ transport: true, receipts: [receipt({ method: 'cheque', bankName: null, chequeNo: null, chequeDate: null })] })
+
+    fireEvent.click(button('Edit receipt MR-2026-001'))
+    expect(screen.getByText('Bank name (optional)')).toBeTruthy()
+    expect(screen.getByText('Cheque number (optional)')).toBeTruthy()
+    expect(screen.getByText('Cheque date (optional)')).toBeTruthy()
+    // Not pre-filled: no date is recorded that nobody entered.
+    expect((document.getElementById('mr-cheque-date') as HTMLElement).getAttribute('value') ?? '').toBe('')
+
+    await act(async () => { fireEvent.click(screen.getByText('Save receipt')) })
+    expect(api.updateReceipt).toHaveBeenCalledWith('r1', expect.objectContaining({ method: 'cheque', bank_name: null, cheque_no: null, cheque_date: null }))
+  })
+
+  it('keeps the details that are given and clears the ones emptied', async () => {
+    const { api } = setup({ transport: false, receipts: [receipt({ method: 'cheque', bankName: 'Eastern Bank', chequeNo: 'CHQ-9', chequeDate: '2026-12-07' })] })
+
+    fireEvent.click(button('Edit receipt MR-2026-001'))
+    fireEvent.change(document.getElementById('mr-cheque') as HTMLInputElement, { target: { value: '  ' } })
+    await act(async () => { fireEvent.click(screen.getByText('Save receipt')) })
+    expect(api.updateReceipt).toHaveBeenCalledWith('r1', expect.objectContaining({ bank_name: 'Eastern Bank', cheque_no: null, cheque_date: '2026-12-07' }))
+  })
+
+  it('shows a dash in the register when the cheque number was not given', () => {
+    setup({ transport: false, receipts: [receipt({ method: 'cheque', bankName: null, chequeNo: null, chequeDate: null })] })
+    expect(document.querySelector('[accessible-name="Mark cheque of receipt MR-2026-001 bounced"]')).not.toBeNull()
+  })
+})

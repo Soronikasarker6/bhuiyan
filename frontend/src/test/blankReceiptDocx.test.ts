@@ -98,14 +98,16 @@ describe('Blank money receipt — Word file', () => {
     expect(body.getElementsByTagName('w:tbl')).toHaveLength(0)
   })
 
-  it('puts the Traders letterhead and MONEY RECEIPT title in the header', () => {
+  it('puts the Traders letterhead in the header, with no MONEY RECEIPT title line', () => {
     const header = wordText(text(files, 'word/header1.xml'))
     expect(header).toContain('BHUIYAN TRADERS')
     expect(header).toContain('Limestone Import & Trading')
     expect(header).toContain('01700-000000')
     expect(header).toContain('Demo Road, Sylhet')
     expect(header).toContain('info@example.test')
-    expect(header).toContain('Money Receipt')
+    expect(header).not.toMatch(/money receipt/i)
+    // Only the letterhead table is left: the title's three-cell table is gone.
+    expect(parse(text(files, 'word/header1.xml')).getElementsByTagName('w:tbl')).toHaveLength(1)
     expect(header).not.toContain('BHUIYAN INDUSTRY')
     expect(header).not.toMatch(/\d{1,2} [A-Z][a-z]{2} \d{4}/) // no print date
   })
@@ -126,7 +128,7 @@ describe('Blank money receipt — Word file', () => {
   it('still builds without images or contact details', () => {
     const bare = unzip(buildBlankReceiptDocx({ brand: { name: 'BHUIYAN TRADERS' } }))
     expect([...bare.keys()].some((name) => name.startsWith('word/media/'))).toBe(false)
-    expect(wordText(text(bare, 'word/header1.xml'))).toBe('BHUIYAN TRADERS|Money Receipt')
+    expect(wordText(text(bare, 'word/header1.xml'))).toBe('BHUIYAN TRADERS')
     parse(text(bare, 'word/_rels/header1.xml.rels'))
   })
 
@@ -149,7 +151,7 @@ describe('Blank money receipt — Word file for Bhuiyan Industry', () => {
   it('carries the Industry letterhead, not Traders, with an empty body', () => {
     const header = wordText(text(files, 'word/header1.xml'))
     expect(header).toContain(DEFAULT_COMPANY_PROFILE.name)
-    expect(header).toContain('Money Receipt')
+    expect(header).not.toMatch(/money receipt/i)
     expect(header).not.toContain('BHUIYAN TRADERS')
     expect(wordText(text(files, 'word/footer1.xml'))).toContain(DEFAULT_COMPANY_PROFILE.name)
 

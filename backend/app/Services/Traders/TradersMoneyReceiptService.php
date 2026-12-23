@@ -143,7 +143,7 @@ class TradersMoneyReceiptService
             // Total. Transport never gets a Cash In of its own.
             Transaction::create([
                 'date' => $date,
-                'details' => "Money receipt {$receipt->receipt_no} — {$receipt->customer->name}".($receipt->method === 'cheque' ? " (cheque {$receipt->cheque_no})" : ''),
+                'details' => "Money receipt {$receipt->receipt_no} — {$receipt->customer->name}".($receipt->method === 'cheque' ? ' ('.self::chequeText($receipt).')' : ''),
                 'account_id' => $account->id,
                 'direction' => 'in',
                 'category_name' => 'Customer Payment',
@@ -230,9 +230,10 @@ class TradersMoneyReceiptService
             'description' => $data['description'] ?? null,
             'amount' => $data['amount'],
             'method' => $data['method'],
-            'bank_name' => $cheque ? $data['bank_name'] : null,
-            'cheque_no' => $cheque ? $data['cheque_no'] : null,
-            'cheque_date' => $cheque ? $data['cheque_date'] : null,
+            // Optional: a cheque may be recorded before its details are known.
+            'bank_name' => $cheque ? self::optional($data['bank_name'] ?? null) : null,
+            'cheque_no' => $cheque ? self::optional($data['cheque_no'] ?? null) : null,
+            'cheque_date' => $cheque ? self::optional($data['cheque_date'] ?? null) : null,
         ];
     }
 
@@ -314,10 +315,26 @@ class TradersMoneyReceiptService
         return $text;
     }
 
+    /** Blank → null, so a cheque detail left out is stored as "not given". */
+    private static function optional(mixed $value): ?string
+    {
+        $value = $value === null ? '' : trim((string) $value);
+
+        return $value === '' ? null : $value;
+    }
+
+    /** "cheque 123456, Eastern Bank" — only the cheque details that were given. */
+    private static function chequeText(TraderMoneyReceipt $receipt, bool $withBank = false): string
+    {
+        $text = 'cheque'.($receipt->cheque_no ? " {$receipt->cheque_no}" : '');
+
+        return $withBank && $receipt->bank_name ? "{$text}, {$receipt->bank_name}" : $text;
+    }
+
     private function paymentDescription(TraderMoneyReceipt $receipt): string
     {
         return "Money receipt {$receipt->receipt_no}"
-            .($receipt->method === 'cheque' ? " — cheque {$receipt->cheque_no}, {$receipt->bank_name}" : ' — cash')
+            .($receipt->method === 'cheque' ? ' — '.self::chequeText($receipt, withBank: true) : ' — cash')
             .($receipt->transport_cost ? sprintf(' (incl. ৳%s transport)', number_format((float) $receipt->transport_cost, 2)) : '');
     }
 }

@@ -53,7 +53,7 @@ interface FormState {
   chequeDate: string
 }
 
-const blank = (): FormState => ({ date: todayISO(), customerId: '', description: '', amount: '', transportCost: '', method: 'cash', bankName: '', chequeNo: '', chequeDate: todayISO() })
+const blank = (): FormState => ({ date: todayISO(), customerId: '', description: '', amount: '', transportCost: '', method: 'cash', bankName: '', chequeNo: '', chequeDate: '' })
 
 /** What a company's Money Receipts screen needs — Traders and Industry each supply their own. */
 export interface MoneyReceiptsSource {
@@ -185,7 +185,7 @@ export function MoneyReceiptsView({ source }: { source: MoneyReceiptsSource }) {
     setForm({
       date: r.date, customerId: r.customerId, description: r.description ?? '', amount: String(r.amount),
       transportCost: receiptTransport(r) ? String(r.transportCost) : '', method: r.method,
-      bankName: r.bankName ?? '', chequeNo: r.chequeNo ?? '', chequeDate: r.chequeDate ?? todayISO(),
+      bankName: r.bankName ?? '', chequeNo: r.chequeNo ?? '', chequeDate: r.chequeDate ?? '',
     })
   }
 
@@ -194,8 +194,8 @@ export function MoneyReceiptsView({ source }: { source: MoneyReceiptsSource }) {
   // Anything typed into a new receipt, or any change to one being edited, is worth a prompt before it is thrown away.
   const formDirty = (() => {
     const base: FormState = editing
-      ? { date: editing.date, customerId: editing.customerId, description: editing.description ?? '', amount: String(editing.amount), transportCost: receiptTransport(editing) ? String(editing.transportCost) : '', method: editing.method, bankName: editing.bankName ?? '', chequeNo: editing.chequeNo ?? '', chequeDate: editing.chequeDate ?? form.chequeDate }
-      : { ...blank(), date: form.date, chequeDate: form.chequeDate }
+      ? { date: editing.date, customerId: editing.customerId, description: editing.description ?? '', amount: String(editing.amount), transportCost: receiptTransport(editing) ? String(editing.transportCost) : '', method: editing.method, bankName: editing.bankName ?? '', chequeNo: editing.chequeNo ?? '', chequeDate: editing.chequeDate ?? '' }
+      : { ...blank(), date: form.date }
     return (Object.keys(base) as (keyof FormState)[]).some((k) => base[k] !== form[k])
   })()
   const requestClose = () => {
@@ -212,11 +212,7 @@ export function MoneyReceiptsView({ source }: { source: MoneyReceiptsSource }) {
     if (!form.date) next.date = 'Choose the date'
     const transport = withTransport ? parseTransportInput(form.transportCost) : null
     if (transport !== null && Number.isNaN(transport)) next.transportCost = 'Enter a transport cost of 0 or more'
-    if (form.method === 'cheque') {
-      if (!form.bankName.trim()) next.bankName = 'Enter the bank name'
-      if (!form.chequeNo.trim()) next.chequeNo = 'Enter the cheque number'
-      if (!form.chequeDate) next.chequeDate = 'Choose the cheque date'
-    }
+    // Cheque details are optional: a cheque can be recorded before they are known.
     setErrors(next)
     if (Object.keys(next).length) return
 
@@ -227,7 +223,8 @@ export function MoneyReceiptsView({ source }: { source: MoneyReceiptsSource }) {
       // Sent only when the screen offers it; null clears it.
       ...(withTransport ? { transport_cost: transport } : {}),
       method: form.method,
-      ...(form.method === 'cheque' ? { bank_name: form.bankName.trim(), cheque_no: form.chequeNo.trim(), cheque_date: form.chequeDate } : {}),
+      // Blank cheque details are sent as null (not given), so an edit can clear them too.
+      ...(form.method === 'cheque' ? { bank_name: form.bankName.trim() || null, cheque_no: form.chequeNo.trim() || null, cheque_date: form.chequeDate || null } : {}),
     }
     setBusy(true)
     const ok = editing
@@ -298,7 +295,7 @@ export function MoneyReceiptsView({ source }: { source: MoneyReceiptsSource }) {
       date: formatDate(r.date),
       customer: customerName(r.customerId),
       method: r.method === 'cheque' ? 'Cheque' : 'Cash',
-      cheque: r.method === 'cheque' ? `${r.chequeNo ?? ''} · ${r.bankName ?? ''}` : '',
+      cheque: r.method === 'cheque' ? [r.chequeNo, r.bankName].filter(Boolean).join(' · ') : '',
       status: STATUS[r.status].label,
       amount: money(r.amount),
       ...(withTransport ? { transport: receiptTransport(r) ? money(receiptTransport(r)) : '—', grand: money(receiptGrandTotal(r)) } : {}),
@@ -380,13 +377,13 @@ export function MoneyReceiptsView({ source }: { source: MoneyReceiptsSource }) {
                 </div>
                 {form.method === 'cheque' && (
                   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    <Field required label="Bank name" htmlFor="mr-bank" error={errors.bankName}>
+                    <Field label="Bank name (optional)" htmlFor="mr-bank" error={errors.bankName}>
                       <Input id="mr-bank" className="h-10 text-base" value={form.bankName} onChange={(e) => setForm({ ...form, bankName: e.target.value })} placeholder="Eastern Bank" />
                     </Field>
-                    <Field required label="Cheque number" htmlFor="mr-cheque" error={errors.chequeNo}>
+                    <Field label="Cheque number (optional)" htmlFor="mr-cheque" error={errors.chequeNo}>
                       <Input id="mr-cheque" className="h-10 text-base font-mono" value={form.chequeNo} onChange={(e) => setForm({ ...form, chequeNo: e.target.value })} />
                     </Field>
-                    <Field required label="Cheque date" htmlFor="mr-cheque-date" error={errors.chequeDate}>
+                    <Field label="Cheque date (optional)" htmlFor="mr-cheque-date" error={errors.chequeDate}>
                       <DatePicker id="mr-cheque-date" value={form.chequeDate} onChange={(chequeDate) => setForm({ ...form, chequeDate })} />
                     </Field>
                   </div>
@@ -531,8 +528,8 @@ export function MoneyReceiptsView({ source }: { source: MoneyReceiptsSource }) {
                   <TableCell className="text-muted-foreground">
                     {r.method === 'cheque' ? (
                       <>
-                        <span className="font-mono text-xs text-foreground">{r.chequeNo}</span>
-                        <span className="block text-2xs">{r.bankName}{r.chequeDate ? ` · ${formatDate(r.chequeDate)}` : ''}</span>
+                        <span className="font-mono text-xs text-foreground">{r.chequeNo || '—'}</span>
+                        <span className="block text-2xs">{[r.bankName, r.chequeDate ? formatDate(r.chequeDate) : null].filter(Boolean).join(' · ')}</span>
                       </>
                     ) : '—'}
                   </TableCell>
@@ -565,7 +562,7 @@ export function MoneyReceiptsView({ source }: { source: MoneyReceiptsSource }) {
                         </Button>
                       )}
                       {live(r) && canReverse && r.method === 'cheque' && (
-                        <Button size="icon-sm" variant="ghost" className="text-destructive hover:bg-destructive/10 hover:text-destructive" aria-label={`Mark cheque ${r.chequeNo} bounced`} title="Cheque bounced" onClick={() => setReversing({ receipt: r, status: 'bounced' })}>
+                        <Button size="icon-sm" variant="ghost" className="text-destructive hover:bg-destructive/10 hover:text-destructive" aria-label={`Mark cheque ${r.chequeNo || `of receipt ${r.receiptNo}`} bounced`} title="Cheque bounced" onClick={() => setReversing({ receipt: r, status: 'bounced' })}>
                           <Undo2 />
                         </Button>
                       )}

@@ -115,13 +115,43 @@ class TradersMoneyReceiptTest extends TestCase
         $this->assertNotNull($r['customer_transaction_id']);
     }
 
-    public function test_cheque_receipt_needs_cheque_details_which_are_only_kept_for_cheques(): void
+    public function test_cheque_details_are_optional_and_only_kept_for_cheques(): void
     {
-        $this->receipt(['method' => 'cheque'])->assertStatus(422)->assertJsonValidationErrors(['bank_name', 'cheque_no', 'cheque_date']);
+        // Optional: a cheque receipt saves without them, stored as "not given".
+        $this->receipt(['method' => 'cheque'])->assertCreated()
+            ->assertJson(['method' => 'cheque', 'bank_name' => null, 'cheque_no' => null, 'cheque_date' => null]);
+        $this->receipt(['method' => 'cheque', 'bank_name' => '  ', 'cheque_no' => '', 'cheque_date' => null])->assertCreated()
+            ->assertJson(['bank_name' => null, 'cheque_no' => null, 'cheque_date' => null]);
+        // Given: kept as typed.
         $this->receipt(['method' => 'cheque', 'bank_name' => 'EBL', 'cheque_no' => 'CHQ-778', 'cheque_date' => '2026-12-10'])
-            ->assertCreated()->assertJsonPath('cheque_no', 'CHQ-778');
+            ->assertCreated()->assertJson(['bank_name' => 'EBL', 'cheque_no' => 'CHQ-778', 'cheque_date' => '2026-12-10']);
+        // Still validated when given.
+        $this->receipt(['method' => 'cheque', 'cheque_date' => 'not a date'])->assertStatus(422)->assertJsonValidationErrors('cheque_date');
+        $this->receipt(['method' => 'cheque', 'bank_name' => str_repeat('B', 121)])->assertStatus(422)->assertJsonValidationErrors('bank_name');
+        // Never kept on cash.
         $this->receipt(['bank_name' => 'EBL', 'cheque_no' => 'X'])->assertCreated()->assertJsonPath('cheque_no', null);
         $this->receipt(['amount' => 0])->assertStatus(422);
+    }
+
+    public function test_a_cheque_without_details_posts_bounces_and_can_get_details_later(): void
+    {
+        $id = $this->receipt(['method' => 'cheque', 'amount' => 4000])->assertCreated()->json('id');
+        $payment = $this->traders(fn () => CustomerTransaction::where('type', 'payment')->latest('id')->firstOrFail());
+        $this->assertStringNotContainsString(',', $payment->description);   // no empty "cheque , " text
+
+        // Details added later on the pending receipt, then cleared again.
+        $edit = ['date' => '2026-12-07', 'amount' => 4000, 'method' => 'cheque'];
+        $this->putJson("/api/traders/money-receipts/{$id}", $edit + ['bank_name' => 'EBL', 'cheque_no' => 'C-9', 'cheque_date' => '2026-12-08'])
+            ->assertOk()->assertJson(['bank_name' => 'EBL', 'cheque_no' => 'C-9']);
+        $this->putJson("/api/traders/money-receipts/{$id}", $edit + ['bank_name' => null, 'cheque_no' => null, 'cheque_date' => null])
+            ->assertOk()->assertJson(['bank_name' => null, 'cheque_no' => null, 'cheque_date' => null]);
+
+        $this->postJson("/api/traders/money-receipts/{$id}/post", ['account_id' => $this->bank->id, 'date' => '2026-12-09'])->assertOk();
+        $cash = $this->traders(fn () => Transaction::where('trader_money_receipt_id', $id)->firstOrFail());
+        $this->assertStringEndsWith('(cheque)', $cash->details);
+        $this->assertEquals(4000, $cash->amount);
+
+        $this->postJson("/api/traders/money-receipts/{$id}/bounce", ['reason' => 'Returned'])->assertOk()->assertJsonPath('status', 'bounced');
     }
 
     public function test_posting_writes_one_cash_row_on_the_same_payment_and_only_once(): void

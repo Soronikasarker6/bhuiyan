@@ -5,10 +5,10 @@ import type { PrintPayload } from '@/features/reports/PrintSheet'
  * The blank Money Receipt as a Word document (.docx), the editable twin of
  * the printed template (`BlankReceiptSheet`).
  *
- * Same page: A4 with 14mm margins, the company letterhead and a MONEY RECEIPT
- * title at the top, the faint company seal behind the page, the company
- * line at the foot, and an empty body. The letterhead, title, seal and footer
- * live in Word's header and footer, so the body itself is empty and is where
+ * Same page: A4 with 14mm margins, the company letterhead at the top (no
+ * MONEY RECEIPT title line in the Word file), the faint company seal behind
+ * the page, the company line at the foot, and an empty body. The letterhead,
+ * seal and footer live in Word's header and footer, so the body itself is empty and is where
  * the cursor starts: type straight onto the receipt, or print it blank.
  *
  * A .docx is a ZIP of XML parts; it is built here directly (a few parts and a
@@ -180,15 +180,6 @@ function headerXml(input: BlankReceiptDocxInput): string {
       ])
     : text
 
-  // MONEY RECEIPT between two rules, like the printed template.
-  const rule = para('', { borderBottom: [1.5, NAVY], markSize: 2 })
-  const SIDE = 52
-  const title = table([
-    [SIDE, '<w:vAlign w:val="center"/>', rule],
-    [BODY_W - 2 * SIDE, '<w:vAlign w:val="center"/>', para(run('Money Receipt', { font: 'Georgia', size: 17, bold: true, color: NAVY, caps: true, spacing: 5 }), { align: 'center' })],
-    [SIDE, '<w:vAlign w:val="center"/>', rule],
-  ])
-
   const watermark = input.watermarkPng ? backgroundImage('rIdSeal', 2, 130, (PAGE_W - 130) / 2, 0.58 * 297 - 65, 'Seal') : ''
 
   return (
@@ -197,8 +188,6 @@ function headerXml(input: BlankReceiptDocxInput): string {
     letterhead +
     // The navy rule under the letterhead; the seal is anchored to this paragraph.
     para(watermark, { borderBottom: [1.5, NAVY], after: 6 }) +
-    title +
-    para('', { after: 6 }) +
     `</w:hdr>`
   )
 }

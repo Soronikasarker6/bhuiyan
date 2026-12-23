@@ -114,9 +114,10 @@ export interface MoneyReceiptInput {
   /** Optional transport cost the customer pays on top; null clears it, left out keeps it. */
   transport_cost?: number | null
   method: MoneyReceiptMethod
-  bank_name?: string
-  cheque_no?: string
-  cheque_date?: string
+  /** Cheque details are optional; null = not given. */
+  bank_name?: string | null
+  cheque_no?: string | null
+  cheque_date?: string | null
 }
 
 const normalizeProfile = (p: CompanyProfile): CompanyProfile => ({

@@ -51,6 +51,14 @@ class IndustryMoneyReceiptTest extends TestCase
             - (float) CustomerTransaction::where('customer_id', $this->customer->id)->sum('credit'));
     }
 
+    public function test_cheque_details_are_optional_for_industry_too(): void
+    {
+        $this->postJson('/api/money-receipts', [
+            'date' => '2026-12-10', 'customer_id' => $this->customer->id, 'amount' => 3000, 'method' => 'cheque',
+        ])->assertCreated()->assertJson(['method' => 'cheque', 'bank_name' => null, 'cheque_no' => null, 'cheque_date' => null]);
+        $this->assertSame(-3000.0, $this->balance());
+    }
+
     public function test_receipt_credits_customer_then_posts_once_then_cancel_reverses(): void
     {
         $id = $this->postJson('/api/money-receipts', [

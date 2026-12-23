@@ -73,9 +73,10 @@ class TraderMoneyReceiptController extends Controller
             // Optional for both businesses: decimals allowed, blank/0 = none.
             'transport_cost' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
             'method' => ['required', Rule::in(['cash', 'cheque'])],
-            'bank_name' => ['exclude_unless:method,cheque', 'required', 'string', 'max:120'],
-            'cheque_no' => ['exclude_unless:method,cheque', 'required', 'string', 'max:60'],
-            'cheque_date' => ['exclude_unless:method,cheque', 'required', 'date'],
+            // Cheque details are optional (both businesses): kept when given, blank when not.
+            'bank_name' => ['exclude_unless:method,cheque', 'nullable', 'string', 'max:120'],
+            'cheque_no' => ['exclude_unless:method,cheque', 'nullable', 'string', 'max:60'],
+            'cheque_date' => ['exclude_unless:method,cheque', 'nullable', 'date'],
         ]));
     }
 }
