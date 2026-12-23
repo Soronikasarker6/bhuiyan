@@ -109,10 +109,15 @@ export function MoneyReceiptsView({ source }: { source: MoneyReceiptsSource }) {
   // has no brand of its own (the printed one falls back to it by itself).
   const { profile: ownProfile } = useCompanyProfile()
   const { create: canCreate, edit: canEdit, reverse: canReverse } = source.perms
+  // The form offers a transport cost only with the switch on.
   const withTransport = Boolean(source.transportCost)
+  // The register shows Transport / Grand total columns with the switch on, or
+  // — with it off — while receipts saved earlier with transport exist, so the
+  // rows always add up to the totals and to what was posted to Cash/Bank.
+  const transportColumns = withTransport || data.moneyReceipts.some((r) => receiptTransport(r) > 0)
   // With transport, figures keep their paisa (a typed ৳250.50 is never shown
   // as ৳251), so Amount + Transport always visibly adds up to the Grand Total.
-  const money = (n: number) => (withTransport ? formatTransportCost(n) : formatCurrency(n))
+  const money = (n: number) => (transportColumns ? formatTransportCost(n) : formatCurrency(n))
 
   const [form, setForm] = useState<FormState>(blank)
   const [editing, setEditing] = useState<TraderMoneyReceipt | null>(null)
@@ -264,7 +269,7 @@ export function MoneyReceiptsView({ source }: { source: MoneyReceiptsSource }) {
       ],
       totals: { details: transport ? 'Grand total' : 'Total received', amount: money(grand) },
       // In words: the Grand Total — everything the customer handed over.
-      balance: { label: transport ? 'Grand total received' : 'Amount received', amount: money(grand), words: amountToWords(grand, { paisa: withTransport }) },
+      balance: { label: transport ? 'Grand total received' : 'Amount received', amount: money(grand), words: amountToWords(grand, { paisa: transportColumns }) },
       footnote: [
         r.method === 'cheque' ? 'Received by cheque — subject to clearance.' : null,
         transport ? `Grand total = receipt amount ${money(r.amount)} + transport cost ${money(transport)}.` : null,
@@ -286,7 +291,7 @@ export function MoneyReceiptsView({ source }: { source: MoneyReceiptsSource }) {
       { key: 'cheque', label: 'Cheque / bank' },
       { key: 'status', label: 'Status' },
       { key: 'amount', label: 'Amount', align: 'right' },
-      ...(withTransport
+      ...(transportColumns
         ? [{ key: 'transport', label: 'Transport', align: 'right' as const }, { key: 'grand', label: 'Grand total', align: 'right' as const }]
         : []),
     ],
@@ -298,9 +303,9 @@ export function MoneyReceiptsView({ source }: { source: MoneyReceiptsSource }) {
       cheque: r.method === 'cheque' ? [r.chequeNo, r.bankName].filter(Boolean).join(' · ') : '',
       status: STATUS[r.status].label,
       amount: money(r.amount),
-      ...(withTransport ? { transport: receiptTransport(r) ? money(receiptTransport(r)) : '—', grand: money(receiptGrandTotal(r)) } : {}),
+      ...(transportColumns ? { transport: receiptTransport(r) ? money(receiptTransport(r)) : '—', grand: money(receiptGrandTotal(r)) } : {}),
     })),
-    totals: withTransport
+    totals: transportColumns
       ? { no: 'Received (excl. cancelled/bounced)', amount: money(totals.receivedAmount), transport: money(totals.receivedTransport), grand: money(totals.received) }
       : { no: 'Received (excl. cancelled/bounced)', amount: formatCurrency(totals.received) },
     footnote: data.settings.pdfFooterNote || undefined,
@@ -319,7 +324,7 @@ export function MoneyReceiptsView({ source }: { source: MoneyReceiptsSource }) {
     <div className="space-y-4">
       <StatGrid columns={4}>
         <StatCard label="Receipts" icon={ReceiptText} accent="primary" value={<span className="text-2xl font-bold">{filtered.length}</span>} footer={<span className="text-2xs text-muted-foreground">{filtersActive ? 'Matching the filters' : 'All receipts'}</span>} />
-        <StatCard label="Received" icon={Coins} accent="brass" value={<span className="font-mono text-2xl font-bold">{money(totals.received)}</span>} footer={<span className="text-2xs text-muted-foreground">{withTransport && totals.receivedTransport > 0 ? `Grand total · incl. ${money(totals.receivedTransport)} transport` : 'Excludes cancelled / bounced'}</span>} />
+        <StatCard label="Received" icon={Coins} accent="brass" value={<span className="font-mono text-2xl font-bold">{money(totals.received)}</span>} footer={<span className="text-2xs text-muted-foreground">{transportColumns && totals.receivedTransport > 0 ? `Grand total · incl. ${money(totals.receivedTransport)} transport` : 'Excludes cancelled / bounced'}</span>} />
         <StatCard label="Pending deposit" icon={FileText} value={<span className="font-mono text-2xl font-bold">{money(totals.pending)}</span>} footer={<span className="text-2xs text-muted-foreground">{totals.pendingCount} not yet in Cash/Bank</span>} />
         <StatCard label="Posted to Cash/Bank" icon={Landmark} accent="success" value={<span className="font-mono text-2xl font-bold">{money(totals.posted)}</span>} />
       </StatGrid>
@@ -412,6 +417,11 @@ export function MoneyReceiptsView({ source }: { source: MoneyReceiptsSource }) {
                 </span>
                 <span className="font-mono text-2xl font-bold text-primary-700">{money(formGrand)}</span>
               </div>
+              {!withTransport && editing && receiptTransport(editing) > 0 && (
+                <p className="px-1 text-2xs text-muted-foreground">
+                  This receipt was saved earlier with a transport cost of {money(receiptTransport(editing))}. It is kept as it is and is not changed by this edit.
+                </p>
+              )}
               <Field label="Details (optional)" htmlFor="mr-details">
                 <Input id="mr-details" className="h-10 text-base" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Advance for next load" />
               </Field>
@@ -512,8 +522,8 @@ export function MoneyReceiptsView({ source }: { source: MoneyReceiptsSource }) {
                 <TableHead>Method</TableHead>
                 <TableHead>Cheque / bank</TableHead>
                 <TableHead numeric>Amount</TableHead>
-                {withTransport && <TableHead numeric>Transport</TableHead>}
-                {withTransport && <TableHead numeric>Grand total</TableHead>}
+                {transportColumns && <TableHead numeric>Transport</TableHead>}
+                {transportColumns && <TableHead numeric>Grand total</TableHead>}
                 <TableHead>Status</TableHead>
                 <TableHead />
               </TableRow>
@@ -533,11 +543,11 @@ export function MoneyReceiptsView({ source }: { source: MoneyReceiptsSource }) {
                       </>
                     ) : '—'}
                   </TableCell>
-                  <TableCell numeric className={live(r) ? (withTransport ? undefined : 'font-semibold') : 'text-muted-foreground line-through'}>{money(r.amount)}</TableCell>
-                  {withTransport && (
+                  <TableCell numeric className={live(r) ? (transportColumns ? undefined : 'font-semibold') : 'text-muted-foreground line-through'}>{money(r.amount)}</TableCell>
+                  {transportColumns && (
                     <TableCell numeric className={live(r) ? undefined : 'text-muted-foreground line-through'}>{receiptTransport(r) ? money(receiptTransport(r)) : '—'}</TableCell>
                   )}
-                  {withTransport && (
+                  {transportColumns && (
                     <TableCell numeric className={live(r) ? 'font-semibold' : 'text-muted-foreground line-through'}>{money(receiptGrandTotal(r))}</TableCell>
                   )}
                   <TableCell>
