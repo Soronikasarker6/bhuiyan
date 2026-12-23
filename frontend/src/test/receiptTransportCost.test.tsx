@@ -193,6 +193,38 @@ describe('Money Receipts without the transport switch — unchanged', () => {
     expect(text).not.toContain('Transport')
     expect(text).toContain('Fifty Thousand Taka Only')
   })
+
+  // Both businesses now run with the switch off. A receipt saved earlier with
+  // transport keeps it: the register still adds up, an edit never touches it.
+  it('a receipt saved earlier with transport: register adds up, edit keeps it, no field offered', async () => {
+    const { api, view } = setup({ transport: false, receipts: [receipt(), receipt({ id: 'r2', receiptNo: 'MR-2026-002', amount: 7000, transportCost: null })] })
+
+    expect(document.getElementById('mr-transport')).toBeNull()
+    const headers = screen.getAllByRole('columnheader').map((h) => h.textContent)
+    expect(headers).toEqual(expect.arrayContaining(['Amount', 'Transport', 'Grand total']))
+    // Received (and pending deposit) = 52,000 + 7,000 — what posting puts in Cash/Bank.
+    expect(screen.getAllByText('৳ 59,000').length).toBeGreaterThan(0)
+
+    fireEvent.click(button('Edit receipt MR-2026-001'))
+    expect(document.getElementById('mr-transport')).toBeNull()
+    expect(screen.getByText(/saved earlier with a transport cost of ৳ 2,000/)).toBeTruthy()
+    await act(async () => { fireEvent.click(screen.getByText('Save receipt')) })
+    await waitFor(() => expect(api.updateReceipt).toHaveBeenCalledTimes(1))
+    expect(api.updateReceipt.mock.calls[0][1]).not.toHaveProperty('transport_cost')
+
+    act(() => { fireEvent.click(button('Print receipt MR-2026-001')) })
+    const text = view.container.querySelector('.print-sheet')?.textContent ?? ''
+    expect(text).toContain('Grand total')
+    expect(text).toContain('৳ 52,000')
+  })
+
+  it('with no earlier transport anywhere, the register has no transport columns', () => {
+    setup({ transport: false, receipts: [receipt({ transportCost: null }), receipt({ id: 'r2', receiptNo: 'MR-2026-002', transportCost: 0 })] })
+    const headers = screen.getAllByRole('columnheader').map((h) => h.textContent)
+    expect(headers).not.toContain('Transport')
+    expect(headers).not.toContain('Grand total')
+    expect(screen.queryByText(/transport/i)).toBeNull()
+  })
 })
 
 describe('Money Receipts — blank receipt template', () => {
