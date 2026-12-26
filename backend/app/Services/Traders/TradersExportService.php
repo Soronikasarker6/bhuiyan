@@ -20,17 +20,18 @@ use Illuminate\Support\Facades\DB;
  * the user entered an actual measurement (TonFeet). The invoice total is the
  * sum of its lines.
  *
- * Accounting mirrors an Industry sale, in Traders' books:
- *   - the invoice debits the customer's receivables ledger (type `sale`);
- *   - an optional "paid now" is a customer payment (CustomerLedgerService),
- *     which also writes the Traders Cash In; later payments reduce the due.
- * Both ledger rows carry trader_export_id; the paid amount is read from the
- * payment row, never stored twice.
- *
- * Transport cost is optional and only recorded with the invoice: it is not
- * added to the line amounts or the total, not debited to the customer and not
- * posted to Cash & Bank (a transport payment is entered there as its own Cash
- * Out, so counting it here as well would count it twice).
+ * Accounting, in Traders' books:
+ *   - the product lines debit the customer's receivables ledger (type `sale`,
+ *     the invoice total);
+ *   - an optional transportation cost is its own debit (type `other`,
+ *     "Transportation Cost — <invoice>"), so the customer owes products +
+ *     transportation;
+ *   - an optional "paid now", up to that grand total, is a customer payment
+ *     (CustomerLedgerService), which also writes the Traders Cash In; later
+ *     payments reduce the due.
+ * Every ledger row carries trader_export_id and is updated in place on an
+ * edit; the paid amount is read from the payment row, never stored twice.
+ * Charging transportation never writes a Cash & Bank entry.
  */
 class TradersExportService
 {
@@ -67,6 +68,7 @@ class TradersExportService
     public function update(TraderExport $export, array $payload, ?string $reason = null): TraderExport
     {
         return DB::transaction(function () use ($export, $payload, $reason) {
+            $export = self::lock($export);
             $before = $this->snapshot($this->fresh($export));
             // Lines keep the factor they were recorded with — changing
             // Settings later never rewrites an invoice.
@@ -86,11 +88,11 @@ class TradersExportService
         });
     }
 
-    /** Cancelled, not erased: the invoice, its due and its payment are voided and kept in history. */
+    /** Cancelled, not erased: the invoice, its debits and its payment are voided and kept in history. */
     public function void(TraderExport $export, ?string $reason = null): void
     {
         DB::transaction(function () use ($export, $reason) {
-            $export = $this->fresh($export);
+            $export = $this->fresh(self::lock($export));
             $before = $this->snapshot($export);
 
             if ($payment = $export->payment()) {
@@ -99,6 +101,10 @@ class TradersExportService
             if ($sale = $export->saleEntry()) {
                 $sale->forceFill(['voided_by_user_id' => auth()->id(), 'void_reason' => $reason])->save();
                 $sale->delete();
+            }
+            if ($transport = $export->transportEntry()) {
+                $transport->forceFill(['voided_by_user_id' => auth()->id(), 'void_reason' => $reason])->save();
+                $transport->delete();
             }
             $export->forceFill(['voided_by_user_id' => auth()->id(), 'void_reason' => $reason])->save();
             $export->delete();
@@ -172,8 +178,11 @@ class TradersExportService
     {
         $export->load('ledgerEntries');
         $paid = round((float) ($p['paid_amount'] ?? 0), 2);
-        if ($paid > $export->total) {
-            throw new BusinessRuleException('Paid now cannot be more than the invoice total.');
+        $transport = round((float) ($export->transport_cost ?? 0), 2);
+        if ($paid > round((float) $export->total + $transport, 2)) {
+            throw new BusinessRuleException($transport > 0
+                ? 'Paid now cannot be more than the grand total (products + transportation cost).'
+                : 'Paid now cannot be more than the invoice total.');
         }
 
         $customer = Customer::findOrFail($export->customer_id);
@@ -188,6 +197,7 @@ class TradersExportService
             'trader_export_id' => $export->id,
         ];
         ($sale = $export->saleEntry()) ? $sale->update($saleAttributes) : CustomerTransaction::create($saleAttributes);
+        $this->writeTransport($export, $customer, $transport, $reason);
 
         $payment = $export->payment();
         // A different customer means a different payer: re-record rather than move money between customers.
@@ -215,6 +225,46 @@ class TradersExportService
             ]);
             $payment->forceFill(['trader_export_id' => $export->id])->save();
         }
+    }
+
+    /**
+     * The transportation debit: created when the invoice has a cost and none
+     * exists, updated in place when it has one, voided (kept in history) when
+     * the cost is cleared. Never a second row.
+     */
+    private function writeTransport(TraderExport $export, Customer $customer, float $cost, ?string $reason): void
+    {
+        $entry = $export->transportEntry();
+        if ($cost <= 0) {
+            if ($entry) {
+                $entry->forceFill(['voided_by_user_id' => auth()->id(), 'void_reason' => $reason ?? "Transportation cost removed from {$export->invoice_no}"])->save();
+                $entry->delete();
+            }
+
+            return;
+        }
+
+        $attributes = [
+            'customer_id' => $customer->id,
+            'date' => $export->date->toDateString(),
+            'type' => 'other',
+            'reference' => $export->invoice_no,
+            'description' => "Transportation Cost — {$export->invoice_no}",
+            'debit' => $cost,
+            'credit' => 0,
+            'trader_export_id' => $export->id,
+        ];
+        $entry ? $entry->update($attributes) : CustomerTransaction::create($attributes);
+    }
+
+    /**
+     * The invoice row, locked for the rest of the transaction, so two saves or
+     * a save and a cancellation of the same invoice run one after another and
+     * never write two transportation debits.
+     */
+    private static function lock(TraderExport $export): TraderExport
+    {
+        return TraderExport::whereKey($export->getKey())->lockForUpdate()->firstOrFail();
     }
 
     private function fresh(TraderExport $export): TraderExport

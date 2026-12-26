@@ -66,10 +66,17 @@ export interface TraderExport {
   /** Optional; null on records saved without one. */
   nvNo?: string | null
   truckNo?: string | null
-  /** Product lines only — transport is never part of it. */
+  /** Product lines only — transportation is never part of it. */
   total: number
-  /** Optional; recorded beside the sale, not added to `total`, the due or Cash & Bank. Null when not entered. */
+  /**
+   * Optional transportation cost; null when not entered. Never part of
+   * `total` or Cash & Bank. While `transportCharged`, it is its own debit on
+   * the customer's ledger ("Transportation Cost — <invoice>"), so the customer
+   * owes `total` + `transportCost`.
+   */
   transportCost?: number | null
+  /** True while the transportation cost is a debit on the customer's ledger. */
+  transportCharged?: boolean
   paidAmount: number
   paidAccountId: ID | null
   notes?: string | null

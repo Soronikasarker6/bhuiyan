@@ -45,17 +45,32 @@ export function importTotals(imports: TraderImport[]) {
   }
 }
 
+const money2 = (n: number) => Math.round(n * 100) / 100
+
+type TransportFields = Pick<TraderExport, 'transportCost' | 'transportCharged'>
+
+/** The transportation cost on the customer's ledger for this export (its own debit); 0 when none. */
+export const chargedTransport = (e: TransportFields) => (e.transportCharged && e.transportCost && e.transportCost > 0 ? e.transportCost : 0)
+
+/** What the export adds to the customer's due: the product total plus the transportation charged. */
+export const exportGrandTotal = (e: Pick<TraderExport, 'total'> & TransportFields) => money2(e.total + chargedTransport(e))
+
 export function exportTotals(exports: TraderExport[]) {
   const lines = exports.flatMap((e) => e.items)
   const q = quantityTotals(lines)
+  const value = exports.reduce((s, e) => s + e.total, 0)
+  const transport = money2(exports.reduce((s, e) => s + chargedTransport(e), 0))
   return {
     count: exports.length,
     billedTon: q.billedTon,
     billedFeet: q.billedFeet,
-    value: exports.reduce((s, e) => s + e.total, 0),
+    /** Product lines only. */
+    value,
     paidNow: exports.reduce((s, e) => s + e.paidAmount, 0),
-    /** Recorded beside the invoices; never part of `value`. */
-    transport: exports.reduce((s, e) => s + (e.transportCost ?? 0), 0),
+    /** Transportation charged to customers (separate ledger debits); never part of `value`. */
+    transport,
+    /** Products + transportation charged: what these exports added to customers' dues. */
+    grand: money2(value + transport),
   }
 }
 
@@ -124,7 +139,8 @@ export function exportReport(exports: TraderExport[], customers: Customer[], pro
       { label: 'Billed in TON', value: `${qty(t.billedTon)} TON` },
       { label: 'Billed in Feet', value: `${qty(t.billedFeet)} Feet` },
       { label: 'Paid at sale', value: formatCurrency(t.paidNow) },
-      { label: 'Transport cost', value: formatTransport(t.transport) },
+      { label: 'Transport charged', value: formatTransport(t.transport) },
+      { label: 'Grand total', value: formatCurrency(t.grand) },
     ],
     columns: [
       { key: 'invoice', label: 'Invoice' },
@@ -137,6 +153,7 @@ export function exportReport(exports: TraderExport[], customers: Customer[], pro
       { key: 'rate', label: 'Rate', align: 'right' },
       { key: 'amount', label: 'Amount', align: 'right' },
       { key: 'transport', label: 'Transport', align: 'right' },
+      { key: 'grand', label: 'Grand total', align: 'right' },
     ],
     rows: exports.flatMap((e) =>
       e.items.map((item, index) => ({
@@ -150,13 +167,14 @@ export function exportReport(exports: TraderExport[], customers: Customer[], pro
         rate: `${formatCurrency(item.rate)}/${UNIT_LABEL[item.unit]}`,
         amount: formatCurrency(item.lineTotal),
         // Per invoice, not per line: on its first line only, so it is never repeated or summed twice.
-        transport: index === 0 ? transportText(e) : '',
+        transport: index === 0 ? (chargedTransport(e) ? formatTransport(chargedTransport(e)) : '—') : '',
+        grand: index === 0 ? formatCurrency(exportGrandTotal(e)) : '',
       })),
     ),
-    totals: { invoice: `Total (${t.count})`, amount: formatCurrency(t.value), transport: formatTransport(t.transport) },
+    totals: { invoice: `Total (${t.count})`, amount: formatCurrency(t.value), transport: formatTransport(t.transport), grand: formatCurrency(t.grand) },
     footnote: [
       'Each line is priced in its billed unit (TON or Feet) only.',
-      'Transport cost is shown once per invoice and is not included in Amount.',
+      'Transport is charged to the customer as its own ledger entry, shown once per invoice; Grand total = Amount + Transport.',
       o.footnote,
     ].filter(Boolean).join(' '),
   }
@@ -217,6 +235,8 @@ export function customerWiseRows(exports: TraderExport[], customers: Customer[],
         name: c.name,
         invoices: mine.length,
         amount: mine.reduce((s, e) => s + e.total, 0),
+        /** Transportation charged on these invoices (their own ledger debits). */
+        transport: money2(mine.reduce((s, e) => s + chargedTransport(e), 0)),
         paidNow: mine.reduce((s, e) => s + e.paidAmount, 0),
         due: dues.get(c.id) ?? 0,
       }
@@ -235,6 +255,7 @@ export function customerWiseReport(exports: TraderExport[], customers: Customer[
       { key: 'customer', label: 'Customer' },
       { key: 'invoices', label: 'Invoices', align: 'right' },
       { key: 'amount', label: 'Sales', align: 'right' },
+      { key: 'transport', label: 'Transport', align: 'right' },
       { key: 'paid', label: 'Paid at sale', align: 'right' },
       { key: 'due', label: 'Current due', align: 'right' },
     ],
@@ -242,6 +263,7 @@ export function customerWiseReport(exports: TraderExport[], customers: Customer[
       customer: r.name,
       invoices: String(r.invoices),
       amount: formatCurrency(r.amount),
+      transport: r.transport ? formatTransport(r.transport) : '—',
       paid: formatCurrency(r.paidNow),
       due: formatCurrency(r.due),
     })),
@@ -249,6 +271,7 @@ export function customerWiseReport(exports: TraderExport[], customers: Customer[
       customer: 'Total',
       invoices: String(rows.reduce((s, r) => s + r.invoices, 0)),
       amount: formatCurrency(rows.reduce((s, r) => s + r.amount, 0)),
+      transport: formatTransport(money2(rows.reduce((s, r) => s + r.transport, 0))),
       paid: formatCurrency(rows.reduce((s, r) => s + r.paidNow, 0)),
       due: formatCurrency(rows.reduce((s, r) => s + r.due, 0)),
     },
@@ -259,6 +282,9 @@ export function customerWiseReport(exports: TraderExport[], customers: Customer[
 /** A single export invoice for the customer. */
 export function invoicePayload(e: TraderExport, customer: Customer | undefined, products: Product[], o: Omit<ReportOptions, 'rangeLabel'>): PrintPayload {
   const productName = new Map(products.map((p) => [p.id, p.name]))
+  // Charged transportation is its own line and the invoice closes on the grand total.
+  const transport = chargedTransport(e)
+  const due = exportGrandTotal(e)
   return {
     title: `Invoice ${e.invoiceNo}`,
     subtitle: customer?.name,
@@ -267,8 +293,8 @@ export function invoicePayload(e: TraderExport, customer: Customer | undefined, 
       { label: 'Date', value: formatDate(e.date) },
       { label: 'NV No.', value: e.nvNo || '—' },
       { label: 'Truck No.', value: e.truckNo || '—' },
-      // Only when recorded; it is not part of the invoice total below.
-      ...(e.transportCost ? [{ label: 'Transport cost', value: formatTransport(e.transportCost) }] : []),
+      // Recorded but not charged (saved before transportation was charged): not part of the total below.
+      ...(e.transportCost && !transport ? [{ label: 'Transport cost', value: formatTransport(e.transportCost) }] : []),
       ...(customer?.phone ? [{ label: 'Phone', value: customer.phone }] : []),
     ],
     columns: [
@@ -277,16 +303,19 @@ export function invoicePayload(e: TraderExport, customer: Customer | undefined, 
       { key: 'rate', label: 'Rate', align: 'right' },
       { key: 'amount', label: 'Amount', align: 'right' },
     ],
-    rows: e.items.map((item) => ({
-      product: productName.get(item.productId) ?? '—',
-      qty: `${qty(billedQuantity(item))} ${UNIT_LABEL[item.unit]}`,
-      rate: `${formatCurrency(item.rate)}/${UNIT_LABEL[item.unit]}`,
-      amount: formatCurrency(item.lineTotal),
-    })),
-    totals: { product: 'Total', amount: formatCurrency(e.total) },
+    rows: [
+      ...e.items.map((item) => ({
+        product: productName.get(item.productId) ?? '—',
+        qty: `${qty(billedQuantity(item))} ${UNIT_LABEL[item.unit]}`,
+        rate: `${formatCurrency(item.rate)}/${UNIT_LABEL[item.unit]}`,
+        amount: formatCurrency(item.lineTotal),
+      })),
+      ...(transport ? [{ product: 'Transportation cost', qty: '', rate: '', amount: formatTransport(transport) }] : []),
+    ],
+    totals: { product: transport ? 'Grand total' : 'Total', amount: formatCurrency(due) },
     footnote: [
-      e.paidAmount > 0 ? `Paid at sale: ${formatCurrency(e.paidAmount)} · Balance: ${formatCurrency(e.total - e.paidAmount)}` : `Amount due: ${formatCurrency(e.total)}`,
-      e.transportCost ? 'Transport cost is shown separately and is not included in the total.' : undefined,
+      e.paidAmount > 0 ? `Paid at sale: ${formatCurrency(e.paidAmount)} · Balance: ${formatCurrency(due - e.paidAmount)}` : `Amount due: ${formatCurrency(due)}`,
+      e.transportCost && !transport ? 'Transport cost is shown separately and is not included in the total.' : undefined,
       e.notes ?? undefined,
       o.footnote,
     ].filter(Boolean).join(' — '),

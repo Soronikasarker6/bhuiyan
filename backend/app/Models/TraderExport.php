@@ -9,12 +9,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
- * A Bhuiyan Traders export invoice. Its customer-ledger debit and optional
- * "paid now" payment are customer_transactions rows linked by trader_export_id;
- * the paid amount is read from that payment, never stored twice.
+ * A Bhuiyan Traders export invoice. Its customer-ledger rows are
+ * customer_transactions linked by trader_export_id: the product debit
+ * (`sale`), the optional transportation debit (`other`) and the optional
+ * "paid now" payment. The paid amount is read from that payment, never stored
+ * twice.
  *
- * `transport_cost` is optional and recorded beside the sale only: it is not
- * part of `total`, the customer's due or any Cash & Bank entry.
+ * `total` is the product lines only. `transport_cost` is optional and charged
+ * to the customer as its own debit — never part of `total` and never a Cash &
+ * Bank entry.
  */
 class TraderExport extends Model
 {
@@ -22,7 +25,7 @@ class TraderExport extends Model
 
     protected $fillable = ['invoice_no', 'date', 'customer_id', 'nv_no', 'truck_no', 'total', 'transport_cost', 'notes', 'voided_by_user_id', 'void_reason'];
 
-    protected $appends = ['paid_amount', 'paid_account_id'];
+    protected $appends = ['paid_amount', 'paid_account_id', 'transport_charged'];
 
     protected function casts(): array
     {
@@ -52,6 +55,22 @@ class TraderExport extends Model
     public function saleEntry(): ?CustomerTransaction
     {
         return $this->ledgerEntries->firstWhere('type', 'sale');
+    }
+
+    /** The transportation debit on the customer's ledger, if the cost is charged. */
+    public function transportEntry(): ?CustomerTransaction
+    {
+        return $this->ledgerEntries->firstWhere('type', 'other');
+    }
+
+    /**
+     * True while the transportation cost is a debit on the customer's ledger.
+     * An invoice saved before transportation was charged has a cost but no
+     * debit until it is next saved.
+     */
+    public function getTransportChargedAttribute(): bool
+    {
+        return $this->transportEntry() !== null;
     }
 
     public function getPaidAmountAttribute(): float

@@ -39,8 +39,10 @@ function defaultRate(product: Product | undefined, unit: TraderUnit): string {
  * unit's rate — the other unit is only an estimate (or an actual measurement
  * if typed) and never affects the price. The invoice adds to the customer's
  * due; "Paid now" is recorded as their payment into a Traders account.
- * Transport cost is optional and kept beside the invoice: never added to a
- * line, the total, the due or Cash & Bank.
+ * Transport cost is optional: never added to a line or the product total, it
+ * is charged to the customer as its own ledger entry, so the customer owes the
+ * grand total (products + transport) and "Paid now" may cover it. Never a
+ * Cash & Bank entry by itself.
  */
 export function ExportForm({
   open,
@@ -124,6 +126,9 @@ export function ExportForm({
   const paidNumber = Number(paid) || 0
   // Blank = no transport cost recorded. Not part of `total`.
   const transportValue = transport.trim() === '' ? null : Number(transport)
+  const transportCharge = transportValue !== null && transportValue > 0 ? transportValue : 0
+  // What the customer owes for this invoice: products + transport.
+  const grandTotal = Math.round((total + transportCharge) * 100) / 100
 
   const updateLine = (key: number, change: (l: Line) => Line) => setLines((all) => all.map((l) => (l.key === key ? change(l) : l)))
 
@@ -136,7 +141,7 @@ export function ExportForm({
       if (l.rate === '' || !(Number(l.rate) >= 0)) next[`rate-${i}`] = `Enter the price per ${UNIT_LABEL[l.qty.unit]}`
     })
     if (transportValue !== null && !(transportValue >= 0)) next.transport = 'Enter the transport cost, or leave it blank'
-    if (paidNumber > total) next.paid = 'Paid now cannot be more than the invoice total'
+    if (paidNumber - grandTotal > 0.004) next.paid = transportCharge ? 'Paid now cannot be more than the grand total (products + transport)' : 'Paid now cannot be more than the invoice total'
     if (paidNumber > 0 && accountId === NO_ACCOUNT) next.account = 'Choose the account it was paid into'
     setErrors(next)
     return Object.keys(next).length === 0
@@ -327,16 +332,16 @@ export function ExportForm({
         <section className={cn(styles.formSection, 'space-y-4')} aria-labelledby="exp-sec-total">
           <h3 id="exp-sec-total" className={cn(styles.formSectionTitle, 'mb-0')}>Payment &amp; total</h3>
           <div className="flex items-center justify-between rounded-lg border border-primary-700/40 bg-primary-700/5 px-4 py-3">
-            <span className="text-sm font-medium">Invoice total</span>
-            <span className="font-mono text-2xl font-bold text-primary-700">{formatCurrency(total)}</span>
+            <span className="text-sm font-medium">{transportCharge ? `Grand total (products ${formatCurrency(total)} + transport)` : 'Invoice total'}</span>
+            <span className="font-mono text-2xl font-bold text-primary-700" aria-label={transportCharge ? 'Grand total' : 'Invoice total'}>{formatCurrency(grandTotal)}</span>
           </div>
-          {/* Recorded with the sale but kept apart from it: not in the total above, the due or Cash & Bank. */}
+          {/* Charged to the customer as its own ledger entry; never part of the product total or a Cash & Bank entry. */}
           <div className="grid gap-4 sm:grid-cols-2">
             <Field
               label="Transport cost (optional)"
               htmlFor="exp-transport"
               error={errors.transport}
-              hint="Kept separate — not added to the invoice total or the customer's due, and not posted to Cash & Bank."
+              hint="Charged to the customer as a separate ledger entry and added to their due. Not posted to Cash & Bank."
             >
               <div className="relative">
                 <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-mono text-base text-muted-foreground" aria-hidden>
@@ -357,7 +362,7 @@ export function ExportForm({
             </Field>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Paid now (optional)" htmlFor="exp-paid" error={errors.paid} hint={paidNumber > 0 && paidNumber < total ? `Added to due: ${formatCurrency(total - paidNumber)}` : 'Leave blank if fully on credit'}>
+            <Field label="Paid now (optional)" htmlFor="exp-paid" error={errors.paid} hint={paidNumber > 0 && paidNumber < grandTotal ? `Added to due: ${formatCurrency(grandTotal - paidNumber)}` : 'Leave blank if fully on credit'}>
               <Input id="exp-paid" type="number" inputMode="decimal" min={0} step="any" placeholder="0" className="h-10 text-base font-mono" value={paid} onChange={(e) => setPaid(e.target.value)} />
             </Field>
             <Field label="Received into account" htmlFor="exp-account" error={errors.account}>
@@ -399,7 +404,7 @@ export function ExportForm({
 )}
               <Button loading={busy} onClick={submit}>
                 <Save />
-                {editing ? 'Save correction' : `Record export — ${formatCurrency(total)}`}
+                {editing ? 'Save correction' : `Record export — ${formatCurrency(grandTotal)}`}
               </Button>
       </footer>
     </section>
