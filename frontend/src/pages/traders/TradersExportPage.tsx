@@ -25,7 +25,7 @@ import { tradersService } from '@/services/api/tradersService'
 import type { TraderExport } from '@/types'
 import { downloadTextFile } from '@/utils/download'
 import { formatCurrency, formatDate, todayISO } from '@/utils/format'
-import { customerDues, exportReport, exportTotals, inRange, invoicePayload, transportText } from '@/utils/tradersReports'
+import { chargedTransport, customerDues, exportGrandTotal, exportReport, exportTotals, inRange, invoicePayload, transportText } from '@/utils/tradersReports'
 import { UNIT_LABEL } from '@/utils/tonFeet'
 
 const ALL = '__all__'
@@ -183,7 +183,7 @@ export default function TradersExportPage() {
                 <TableHead>Items</TableHead>
                 <TableHead numeric>Total</TableHead>
                 <TableHead numeric>Paid at sale</TableHead>
-                <TableHead numeric title="Recorded separately — not part of the invoice total">Transport</TableHead>
+                <TableHead numeric title="Not part of the product total — charged to the customer as its own ledger entry">Transport</TableHead>
                 <TableHead />
               </TableRow>
             </TableHeader>
@@ -238,10 +238,21 @@ export default function TradersExportPage() {
                             ))}
                           </ul>
                           <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2 border-t border-border pt-2 text-[0.8125rem]">
-                            <span className="font-medium">Invoice total</span>
+                            <span className="font-medium">{chargedTransport(e) ? 'Product total' : 'Invoice total'}</span>
                             <span className="font-mono font-semibold">{formatCurrency(e.total)}</span>
                           </div>
-                          {e.transportCost ? (
+                          {chargedTransport(e) ? (
+                            <>
+                              <div className="flex flex-wrap items-baseline justify-between gap-2 text-[0.8125rem]">
+                                <span className="text-muted-foreground">Transport cost <span className="text-2xs">(charged to the customer)</span></span>
+                                <span className="font-mono">{transportText(e)}</span>
+                              </div>
+                              <div className="flex flex-wrap items-baseline justify-between gap-2 text-[0.8125rem]">
+                                <span className="font-medium">Grand total</span>
+                                <span className="font-mono font-semibold">{formatCurrency(exportGrandTotal(e))}</span>
+                              </div>
+                            </>
+                          ) : e.transportCost ? (
                             <div className="flex flex-wrap items-baseline justify-between gap-2 text-[0.8125rem]">
                               <span className="text-muted-foreground">Transport cost <span className="text-2xs">(separate — not in the total)</span></span>
                               <span className="font-mono">{transportText(e)}</span>
@@ -331,7 +342,7 @@ export default function TradersExportPage() {
         open={cancelling !== null}
         onOpenChange={(open) => !open && setCancelling(null)}
         title={cancelling ? `Cancel invoice ${cancelling.invoiceNo}?` : ''}
-        description="The invoice is removed from the customer's due, and any amount paid at sale is removed from the Cash & Bank Ledger. Everything stays in the audit history, and the invoice number is never reused."
+        description="The invoice and its transport cost are removed from the customer's due, and any amount paid at sale is removed from the Cash & Bank Ledger. Everything stays in the audit history, and the invoice number is never reused."
         confirmLabel="Cancel invoice"
         onConfirm={async (reason) => {
           if (!cancelling) return

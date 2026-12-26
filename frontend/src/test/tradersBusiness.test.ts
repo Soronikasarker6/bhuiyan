@@ -196,35 +196,48 @@ describe('Traders report figures', () => {
     expect(inv.meta).toEqual(expect.arrayContaining([{ label: 'NV No.', value: 'NV-4410' }, { label: 'Truck No.', value: '—' }]))
   })
 
-  it('transport cost is shown once per invoice and never added to the sales amount', () => {
+  it('charged transport is shown once per invoice, kept out of the sales amount and added to the grand total', () => {
     // e1 has two lines; its transport must not repeat per line or be summed twice.
-    const withTransport = [{ ...exports[0]!, transportCost: 2500.5 }, { ...exports[1]!, transportCost: null }]
+    const withTransport = [{ ...exports[0]!, transportCost: 2500.5, transportCharged: true }, { ...exports[1]!, transportCost: null }]
 
     const t = exportTotals(withTransport)
     expect(t.value).toBe(69000) // product lines only, unchanged
     expect(t.transport).toBe(2500.5)
-    expect(exportTotals(exports).transport).toBe(0) // older invoices without the field
+    expect(t.grand).toBe(71500.5)
+    expect(exportTotals(exports).transport).toBe(0) // invoices without transport
+    expect(exportTotals(exports).grand).toBe(69000)
 
     const er = exportReport(withTransport, customers, products, opts)
-    expect(er.columns.map((c) => c.label)).toContain('Transport')
+    expect(er.columns.map((c) => c.label)).toEqual(expect.arrayContaining(['Transport', 'Grand total']))
     expect(er.rows.map((r) => r.transport)).toEqual(['৳ 2,500.50', '', '—'])
     expect(er.rows.map((r) => r.amount)).toEqual(['৳ 30,000', '৳ 24,000', '৳ 15,000'])
     expect(er.totals).toMatchObject({ amount: '৳ 69,000', transport: '৳ 2,500.50' })
-    expect(er.meta).toEqual(expect.arrayContaining([{ label: 'Transport cost', value: '৳ 2,500.50' }]))
+    expect(er.meta).toEqual(expect.arrayContaining([{ label: 'Transport charged', value: '৳ 2,500.50' }]))
     expect(printPayloadToCsv(er)).toContain('"Transport"')
-    // Whole amounts look like every other figure; paisa only when entered.
     expect(transportText({ transportCost: 3000 })).toBe('৳ 3,000')
     expect(transportText({ transportCost: 0 })).toBe('—')
 
-    const inv = invoicePayload(withTransport[0]!, customers[0], products, { brand: opts.brand })
-    expect(inv.meta).toEqual(expect.arrayContaining([{ label: 'Transport cost', value: '৳ 2,500.50' }]))
-    expect(inv.totals).toEqual({ product: 'Total', amount: '৳ 54,000' })
-    expect(inv.footnote).toContain('Paid at sale: ৳ 20,000 · Balance: ৳ 34,000')
-    expect(inv.footnote).toContain('not included in the total')
+    // The invoice lists transport as its own line and closes on the grand total.
+    const inv = invoicePayload({ ...exports[0]!, total: 9, paidAmount: 0, transportCost: 4, transportCharged: true }, customers[0], products, { brand: opts.brand })
+    expect(inv.rows.at(-1)).toMatchObject({ product: 'Transportation cost', amount: '৳ 4' })
+    expect(inv.totals).toEqual({ product: 'Grand total', amount: '৳ 13' })
+    expect(inv.footnote).toContain('Amount due: ৳ 13')
+    const paid = invoicePayload({ ...exports[0]!, total: 9, paidAmount: 5, transportCost: 4, transportCharged: true }, customers[0], products, { brand: opts.brand })
+    expect(paid.footnote).toContain('Paid at sale: ৳ 5 · Balance: ৳ 8')
 
-    // Not recorded: no transport line on the invoice at all.
+    // No transport: the invoice is exactly as before.
     const plain = invoicePayload(withTransport[1]!, customers[1], products, { brand: opts.brand })
-    expect(plain.meta?.some((m) => m.label === 'Transport cost')).toBe(false)
+    expect(plain.totals).toEqual({ product: 'Total', amount: '৳ 15,000' })
+    expect(plain.rows.some((r) => r.product === 'Transportation cost')).toBe(false)
     expect(plain.footnote).not.toContain('Transport')
+  })
+
+  it('an invoice saved before transport was charged prints and totals only what is charged', () => {
+    const older = { ...exports[0]!, transportCost: 4, transportCharged: false }
+    expect(exportTotals([older]).transport).toBe(0)
+    expect(exportTotals([older]).grand).toBe(exportTotals([older]).value)
+    const inv = invoicePayload(older, customers[0], products, { brand: opts.brand })
+    expect(inv.totals).toEqual({ product: 'Total', amount: '৳ 54,000' })
+    expect(inv.footnote).toContain('not included in the total')
   })
 })
